@@ -9,7 +9,7 @@ pairwise.
 import hashlib
 from collections import defaultdict
 from pathlib import Path
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
 import numpy as np
 from hdmf.common import VectorData
@@ -114,7 +114,7 @@ def _sample_selection(shape: tuple[int, ...], itemsize: int, fraction: float) ->
     return tuple(selection) if selection else (slice(None),)
 
 
-def _fingerprint_array(array: object) -> Optional[str]:
+def _fingerprint_array(array: Any) -> Optional[str]:
     """
     Hash the shape, dtype and a strided sample of an array.
 
@@ -235,24 +235,28 @@ def check_duplicate_data_across_files(
 
     # Remaining shared arrays, grouped by the exact set of files that share them.
     shared_fingerprints_by_file_set = defaultdict(list)
-    for fingerprint, file_paths in files_by_fingerprint.items():
-        if len(file_paths) < 2:
+    for fingerprint, sharing_files in files_by_fingerprint.items():
+        if len(sharing_files) < 2:
             continue
-        file_set = frozenset(file_paths)
+        file_set = frozenset(sharing_files)
         if (fingerprint, file_set) in reported:
             continue
         shared_fingerprints_by_file_set[file_set].append(fingerprint)
 
-    for file_set, fingerprints in shared_fingerprints_by_file_set.items():
+    for file_set, shared_fingerprints in shared_fingerprints_by_file_set.items():
         file_names = natsorted([Path(file_path).name for file_path in file_set])
         example_file = natsorted(file_set)[-1]
         locations = natsorted(
-            {location for fingerprint in fingerprints for location in fingerprints_by_file[example_file][fingerprint]}
+            {
+                location
+                for fingerprint in shared_fingerprints
+                for location in fingerprints_by_file[example_file][fingerprint]
+            }
         )
         yield InspectorMessage(
             message=(
-                f"The .nwb files {file_names} share {len(fingerprints)} identical primary data "
-                f"array{'s' if len(fingerprints) > 1 else ''} ({_format_locations(locations)}). If these files are "
+                f"The .nwb files {file_names} share {len(shared_fingerprints)} identical primary data "
+                f"array{'s' if len(shared_fingerprints) > 1 else ''} ({_format_locations(locations)}). If these files are "
                 "meant to hold different recordings, one of them may contain a copy of the other's data."
             ),
             importance=Importance.BEST_PRACTICE_SUGGESTION,

@@ -43,7 +43,7 @@ def _messages(folder: Path, **kwargs) -> list:
     return [
         message
         for message in inspect_all(path=folder, progress_bar=False, skip_validate=True, **kwargs)
-        if message.check_function_name == CHECK_DUPLICATE_DATA_ACROSS_FILES
+        if message is not None and message.check_function_name == CHECK_DUPLICATE_DATA_ACROSS_FILES
     ]
 
 

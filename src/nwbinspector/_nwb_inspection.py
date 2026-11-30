@@ -152,9 +152,9 @@ def inspect_all(
                 )
 
     if run_duplicate_data_check:
-        for message in check_duplicate_data_across_files(fingerprints_by_file=fingerprints_by_file):
-            if message.importance.value >= importance_threshold.value:
-                yield message
+        for duplicate_message in check_duplicate_data_across_files(fingerprints_by_file=fingerprints_by_file):
+            if duplicate_message.importance.value >= importance_threshold.value:
+                yield duplicate_message
 
     nwbfiles_iterable = nwbfiles
     if progress_bar:
