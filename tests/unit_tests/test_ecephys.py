@@ -939,3 +939,16 @@ def test_check_electrodes_placeholder_coordinates_pass():
     assert check_electrodes_placeholder_coordinates(nwbfile=nwbfile) is None
     nwbfile, _ = _make_nwbfile_with_electrode_groups(coordinates=lambda row: (np.nan, np.nan, np.nan))
     assert check_electrodes_placeholder_coordinates(nwbfile=nwbfile) is None
+
+
+def test_check_electrodes_placeholder_coordinates_skipped_before_schema_2_5():
+    from packaging.version import Version
+
+    from nwbinspector._nwb_inspection import run_checks
+
+    nwbfile, _ = _make_nwbfile_with_electrode_groups(coordinates=lambda row: (0.0, 0.0, 0.0))
+    checks = [check_electrodes_placeholder_coordinates]
+    old_messages = list(run_checks(nwbfile=nwbfile, checks=checks, nwb_schema_version=Version("2.4.0")))
+    new_messages = list(run_checks(nwbfile=nwbfile, checks=checks, nwb_schema_version=Version("2.5.0")))
+    assert [message for message in old_messages if message is not None] == []
+    assert len([message for message in new_messages if message is not None]) == 1

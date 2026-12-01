@@ -490,7 +490,8 @@ def _get_electrodes_float_column(nwbfile: NWBFile, column_name: str) -> Optional
     return values if values.ndim == 1 else None
 
 
-@register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=NWBFile)
+# x, y and z became optional in NWB schema 2.5.0. Before that, writers had to fill them in even when unknown.
+@register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=NWBFile, nwb_schema_version_gt="2.4.0")
 def check_electrodes_placeholder_coordinates(nwbfile: NWBFile, min_rows: int = 2) -> Optional[InspectorMessage]:
     """
     Check that x, y and z of the electrodes table are not 0 on every row.
