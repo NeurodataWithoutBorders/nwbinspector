@@ -11,6 +11,7 @@ from ._ecephys import (
     check_electrical_series_reference_electrodes_table,
     check_electrical_series_unscaled_data,
     check_electrodes_location_allen_ccf,
+    check_electrodes_placeholder_coordinates,
     check_negative_spike_times,
     check_spike_times_not_in_samples,
     check_spike_times_not_in_unobserved_interval,
@@ -32,6 +33,9 @@ from ._icephys import (
 )
 from ._image_series import (
     check_image_series_data_size,
+    check_image_series_external_file_format,
+    check_image_series_external_file_format_checked,
+    check_image_series_external_file_forward_slashes,
     check_image_series_external_file_relative,
     check_image_series_external_file_valid,
     check_image_series_starting_frame_without_external_file,
@@ -125,6 +129,9 @@ __all__ = [
     "check_name_slashes",
     "check_name_colons",
     "check_image_series_data_size",
+    "check_image_series_external_file_format",
+    "check_image_series_external_file_format_checked",
+    "check_image_series_external_file_forward_slashes",
     "check_image_series_external_file_relative",
     "check_image_series_external_file_valid",
     "check_image_series_starting_frame_without_external_file",
@@ -208,4 +215,5 @@ __all__ = [
     "check_electrodes_location_allen_ccf",
     "check_intracellular_electrode_location_allen_ccf",
     "check_units_table_has_spikes",
+    "check_electrodes_placeholder_coordinates",
 ]
