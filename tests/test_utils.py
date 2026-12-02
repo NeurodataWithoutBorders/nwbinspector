@@ -204,7 +204,7 @@ def test_get_nwbfiles_from_path_recurses_non_zarr_directories(tmp_path):
 
 
 def test_get_nwbfiles_from_path_nested_zarr_directory(tmp_path):
-    """A .nwb.zarr directory nested under a parent folder is surfaced as a candidate by rglob.
+    """A nested .nwb.zarr store is returned as a single candidate.
 
     pynwb.read_nwb is then responsible for raising a helpful error if hdmf-zarr is missing.
     """
@@ -234,6 +234,20 @@ def test_get_nwbfiles_from_path_follows_nested_directory_symlink(tmp_path):
         pytest.skip(f"Directory symlinks unavailable: {error}")
 
     assert set(get_nwbfiles_from_path(root)) == {link / "session.nwb", link / "other.nwb.zarr"}
+
+
+def test_get_nwbfiles_from_path_visits_each_linked_directory_once(tmp_path):
+    recordings = tmp_path / "recordings"
+    recordings.mkdir()
+    session = recordings / "session.nwb"
+    session.touch()
+    try:
+        (tmp_path / "alias").symlink_to(recordings, target_is_directory=True)
+        (recordings / "parent").symlink_to(tmp_path, target_is_directory=True)
+    except (NotImplementedError, OSError) as error:
+        pytest.skip(f"Directory symlinks unavailable: {error}")
+
+    assert [path.resolve() for path in get_nwbfiles_from_path(tmp_path)] == [session.resolve()]
 
 
 def test_get_package_version():
