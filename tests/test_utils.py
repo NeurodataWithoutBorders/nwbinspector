@@ -217,6 +217,25 @@ def test_get_nwbfiles_from_path_nested_zarr_directory(tmp_path):
     assert nested_zarr in result
 
 
+def test_get_nwbfiles_from_path_follows_nested_directory_symlink(tmp_path):
+    root = tmp_path / "root"
+    target = tmp_path / "recordings"
+    root.mkdir()
+    target.mkdir()
+    (target / "session.nwb").touch()
+    (target / "._session.nwb").touch()
+    zarr = target / "other.nwb.zarr"
+    zarr.mkdir()
+    (zarr / "internal.nwb").touch()
+    link = root / "linked"
+    try:
+        link.symlink_to(target, target_is_directory=True)
+    except (NotImplementedError, OSError) as error:
+        pytest.skip(f"Directory symlinks unavailable: {error}")
+
+    assert set(get_nwbfiles_from_path(root)) == {link / "session.nwb", link / "other.nwb.zarr"}
+
+
 def test_get_package_version():
     from packaging.version import Version
 
