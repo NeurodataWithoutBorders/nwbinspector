@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Any, Optional, TypeVar, Union
 import h5py
 import numpy as np
 from hdmf.backends.hdf5.h5_utils import H5Dataset
+from hdmf.data_utils import AbstractDataChunkIterator
+from hdmf.utils import get_data_shape as _hdmf_get_data_shape
 from numpy.typing import ArrayLike
 from packaging import version
 
@@ -199,52 +201,10 @@ def calculate_number_of_cpu(requested_cpu: int = 1) -> int:
 
 
 def get_data_shape(data: Any, strict_no_data_load: bool = False) -> Optional[tuple[int, ...]]:
-    """
-    Helper function used to determine the shape of the given array.
-
-    Modified from hdmf.utils.get_data_shape to return shape instead of maxshape.
-
-    In order to determine the shape of nested tuples, lists, and sets, this function
-    recursively inspects elements along the dimensions, assuming that the data has a regular,
-    rectangular shape. In the case of out-of-core iterators, this means that the first item
-    along each dimension would potentially be loaded into memory. Set strict_no_data_load=True
-    to enforce that this does not happen, at the cost that we may not be able to determine
-    the shape of the array.
-
-    Parameters
-    ----------
-    data : list, numpy.ndarray, DataChunkIterator, any object that support __len__ or .shape.
-        Array for which we should determine the shape.
-    strict_no_data_load : bool
-        If True and data is an out-of-core iterator, None may be returned.
-        If False (default), the first element of data may be loaded into memory.
-
-    Returns
-    -------
-    data_shape : tuple[int], optional
-        Tuple of ints indicating the size of known dimensions.
-        Dimensions for which the size is unknown will be set to None.
-    """
-
-    def __get_shape_helper(local_data: Any) -> tuple[int, ...]:
-        shape = list()
-        if hasattr(local_data, "__len__"):
-            shape.append(len(local_data))
-            if len(local_data):
-                el = next(iter(local_data))
-                if not isinstance(el, (str, bytes)):
-                    shape.extend(__get_shape_helper(el))
-        return tuple(shape)
-
-    if hasattr(data, "shape") and data.shape is not None:
-        return data.shape
-    if isinstance(data, dict):
-        return None
-    if hasattr(data, "__len__") and not isinstance(data, (str, bytes)):
-        if not strict_no_data_load or isinstance(data, (list, tuple, set)):
-            return __get_shape_helper(data)
-
-    return None
+    """Get the current shape, ignoring a chunk iterator's maximum shape."""
+    if isinstance(data, AbstractDataChunkIterator):
+        return getattr(data, "shape", None)
+    return _hdmf_get_data_shape(data, strict_no_data_load=strict_no_data_load)
 
 
 def strtobool(val: str) -> bool:

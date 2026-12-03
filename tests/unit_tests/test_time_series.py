@@ -1,6 +1,7 @@
 import h5py
 import numpy as np
 import pynwb
+from hdmf.data_utils import DataChunkIterator
 
 from nwbinspector import Importance, InspectorMessage
 from nwbinspector.checks import (
@@ -100,6 +101,12 @@ def test_check_data_orientation_unbounded_maxshape(tmp_path):
         )
 
         assert check_data_orientation(time_series) is None
+
+
+def test_check_data_orientation_chunk_iterator_with_unknown_length():
+    data = DataChunkIterator(data=iter([[0.0, 0.0]]), maxshape=(None, 2), dtype=np.dtype(float))
+    time_series = pynwb.TimeSeries(name="test_time_series", unit="test_units", data=data, rate=1.0)
+    assert check_data_orientation(time_series) is None
 
 
 def test_check_timestamps_match_first_dimension_good():
