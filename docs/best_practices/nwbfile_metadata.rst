@@ -221,6 +221,17 @@ Check functions: :py:meth:`~nwbinspector.checks._nwbfile_metadata.check_subject_
 :py:meth:`~nwbinspector.checks._nwbfile_metadata.check_subject_id_no_slashes`
 
 
+.. _best_practice_subject_description:
+
+Subject Description
+~~~~~~~~~~~~~~~~~~~
+
+Use ``description`` for a short, informative description of the subject. Include details relevant to interpreting the
+data, such as the subject's training history or experimental group, when those details are not captured in another field.
+For example, ``"Trained on the visual task for three weeks"`` adds context to the structured metadata.
+
+Check function: :py:meth:`~nwbinspector.checks._general.check_description`
+
 
 .. _best_practice_subject_sex:
 
