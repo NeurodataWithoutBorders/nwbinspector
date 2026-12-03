@@ -1,7 +1,10 @@
 import os
 
+import h5py
 import numpy as np
 import pytest
+from hdmf.backends.hdf5.h5_utils import H5DataIO
+from hdmf.data_utils import DataChunkIterator
 from hdmf.testing import TestCase
 from packaging import version
 
@@ -9,6 +12,7 @@ from nwbinspector import Importance
 from nwbinspector.utils import (
     calculate_number_of_cpu,
     format_byte_size,
+    get_data_shape,
     get_nwbfiles_from_path,
     get_package_version,
     is_ascending_series,
@@ -16,6 +20,37 @@ from nwbinspector.utils import (
     is_regular_series,
     strtobool,
 )
+
+
+def test_get_data_shape_uses_current_dimensions(tmp_path):
+    array = np.zeros((5, 3))
+    assert get_data_shape(array.tolist()) == (5, 3)
+    assert get_data_shape(array) == (5, 3)
+    with h5py.File(tmp_path / "resizable.h5", "w") as file:
+        dataset = file.create_dataset("data", data=array, maxshape=(None, 3))
+        assert get_data_shape(dataset, strict_no_data_load=True) == (5, 3)
+
+
+def test_get_data_shape_does_not_read_lazy_data():
+    class LazyData:
+        def __len__(self):
+            return 5
+
+        def __iter__(self):
+            raise AssertionError("Lazy data must not be loaded")
+
+    assert get_data_shape(LazyData(), strict_no_data_load=True) is None
+
+
+def test_get_data_shape_preserves_chunk_iterator_semantics():
+    class IteratorWithShape(DataChunkIterator):
+        shape = (1, 2)
+
+    data = DataChunkIterator(data=iter([[0.0, 0.0]]), maxshape=(None, 2), dtype=np.dtype(float))
+    data_with_shape = IteratorWithShape(data=iter([[0.0, 0.0]]), maxshape=(None, 2), dtype=np.dtype(float))
+    assert get_data_shape(data) is None
+    assert get_data_shape(H5DataIO(data)) is None
+    assert get_data_shape(data_with_shape) == (1, 2)
 
 
 def test_format_byte_size():

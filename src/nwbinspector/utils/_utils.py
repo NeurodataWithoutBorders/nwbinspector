@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any, Optional, TypeVar, Union
 import h5py
 import numpy as np
 from hdmf.backends.hdf5.h5_utils import H5Dataset
-from hdmf.data_utils import AbstractDataChunkIterator
+from hdmf.data_utils import AbstractDataChunkIterator, DataIO
 from hdmf.utils import get_data_shape as _hdmf_get_data_shape
 from numpy.typing import ArrayLike
 from packaging import version
@@ -201,8 +201,15 @@ def calculate_number_of_cpu(requested_cpu: int = 1) -> int:
 
 
 def get_data_shape(data: Any, strict_no_data_load: bool = False) -> Optional[tuple[int, ...]]:
-    """Get the current shape, ignoring a chunk iterator's maximum shape."""
-    if isinstance(data, AbstractDataChunkIterator):
+    """Return the current dimensions, or None when they are unknown.
+
+    With ``strict_no_data_load=True``, HDMF only inspects shapes and
+    in-memory collections. A chunk iterator's maximum shape describes a
+    storage limit, so only use its current shape when one is available.
+    """
+    if isinstance(data, AbstractDataChunkIterator) or (
+        isinstance(data, DataIO) and isinstance(data.data, AbstractDataChunkIterator)
+    ):
         return getattr(data, "shape", None)
     return _hdmf_get_data_shape(data, strict_no_data_load=strict_no_data_load)
 
