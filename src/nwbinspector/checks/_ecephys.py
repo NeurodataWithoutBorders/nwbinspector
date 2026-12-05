@@ -209,7 +209,7 @@ def check_electrical_series_reference_electrodes_table(
     """
     Check that the 'electrodes' of an ElectricalSeries references the ElectrodesTable.
 
-    Best Practice: TODO
+    Best Practice: :ref:`best_practice_electrical_series_electrodes_table`
     """
     if electrical_series.electrodes.table.name != "electrodes":
         return InspectorMessage(message="electrodes does not  reference an electrodes table.")
