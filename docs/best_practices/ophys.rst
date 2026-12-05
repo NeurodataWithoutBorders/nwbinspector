@@ -57,11 +57,11 @@ Check function: :py:meth:`~nwbinspector.checks._ophys.check_photon_series_undecl
 
 .. _best_practice_roi_response_series_plane_segmentation:
 
-ROI response series
--------------------
+ROI response series and plane segmentation
+------------------------------------------
 
 A ``RoiResponseSeries`` should reference the rows of the ``PlaneSegmentation`` that
-defines its regions of interest. Creating the reference from that table keeps
+defines its regions of interest. This reference keeps
 annotations such as the image masks available to readers and identifies the
 ROI associated with each response trace.
 

@@ -22,7 +22,7 @@ Check function: :py:meth:`~nwbinspector.checks._icephys.check_intracellular_elec
 .. _best_practice_intracellular_electrode_cell_id:
 
 Intracellular electrode cell identifiers
------------------------------------------
+----------------------------------------
 
 When the NWB schema provides a ``cell_id`` field, give each recorded cell a unique
 identifier and reuse that identifier across recordings of the same cell.
