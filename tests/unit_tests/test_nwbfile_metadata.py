@@ -123,7 +123,7 @@ def test_check_experimenter_form_pass():
         session_description="",
         identifier=str(uuid4()),
         session_start_time=datetime.now().astimezone(),
-        experimenter=["Last, First"],
+        experimenter=["Last, First", "Doe, John A.", "Doe, J.R.", "St. John, Anne-Marie"],
     )
     assert check_experimenter_form(nwbfile=nwbfile) is None
 
@@ -138,19 +138,27 @@ def test_check_experimenter_form_bytestring_pass():
     assert check_experimenter_form(nwbfile=nwbfile) is None
 
 
-def test_check_experimenter_form_fail():
+@pytest.mark.parametrize(
+    ("experimenter", "message"),
+    [
+        (
+            "First Middle Last",
+            "The name of experimenter 'First Middle Last' does not match any of the accepted DANDI forms: "
+            "'LastName, Firstname', 'LastName, FirstName MiddleInitial.' or 'LastName, FirstName, MiddleName'.",
+        ),
+        ("Doe, John.", "The name of experimenter 'Doe, John.' has a trailing period after a full name."),
+    ],
+)
+def test_check_experimenter_form_fail(experimenter, message):
     nwbfile = NWBFile(
         session_description="",
         identifier=str(uuid4()),
         session_start_time=datetime.now().astimezone(),
-        experimenter=["First Middle Last"],
+        experimenter=[experimenter],
     )
     assert check_experimenter_form(nwbfile=nwbfile) == [
         InspectorMessage(
-            message=(
-                "The name of experimenter 'First Middle Last' does not match any of the accepted DANDI forms: "
-                "'LastName, Firstname', 'LastName, FirstName MiddleInitial.' or 'LastName, FirstName, MiddleName'."
-            ),
+            message=message,
             importance=Importance.BEST_PRACTICE_SUGGESTION,
             check_function_name="check_experimenter_form",
             object_type="NWBFile",
