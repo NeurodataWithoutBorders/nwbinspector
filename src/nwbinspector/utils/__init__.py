@@ -10,7 +10,6 @@ from ._utils import (
     is_module_installed,
     get_package_version,
     calculate_number_of_cpu,
-    get_data_shape,
     get_nwbfiles_from_path,
     PathType,  # TODO: deprecate in favor of explicit typing
     FilePathType,  # TODO: deprecate in favor of explicit typing
@@ -29,6 +28,5 @@ __all__ = [
     "is_module_installed",
     "get_package_version",
     "calculate_number_of_cpu",
-    "get_data_shape",
     "get_nwbfiles_from_path",
 ]
