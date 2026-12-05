@@ -123,7 +123,7 @@ def test_check_experimenter_form_pass():
         session_description="",
         identifier=str(uuid4()),
         session_start_time=datetime.now().astimezone(),
-        experimenter=["Last, First", "Doe, John A.", "Doe, J.R.", "St. John, Anne-Marie"],
+        experimenter=["Last, First", "Doe, John A.", "Doe, J.R.", "St. John, Anne-Marie", "Doe, John Jr."],
     )
     assert check_experimenter_form(nwbfile=nwbfile) is None
 
@@ -147,6 +147,8 @@ def test_check_experimenter_form_bytestring_pass():
             "'LastName, Firstname', 'LastName, FirstName MiddleInitial.' or 'LastName, FirstName, MiddleName'.",
         ),
         ("Doe, John.", "The name of experimenter 'Doe, John.' has a trailing period after a full name."),
+        ("Doe, John. ", "The name of experimenter 'Doe, John. ' has a trailing period after a full name."),
+        ("Doe, John..", "The name of experimenter 'Doe, John..' has a trailing period after a full name."),
     ],
 )
 def test_check_experimenter_form_fail(experimenter, message):

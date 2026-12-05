@@ -108,7 +108,9 @@ def check_experimenter_form(nwbfile: NWBFile) -> Optional[Iterable[InspectorMess
                     "'LastName, Firstname', 'LastName, FirstName MiddleInitial.' or 'LastName, FirstName, MiddleName'."
                 )
             )
-        elif re.search(r"\w{2}\.$", experimenter):
+        elif re.search(r"\w{2}\.+\s*$", experimenter) and not re.search(
+            r"\b(?:Jr|Sr)\.\s*$", experimenter, flags=re.IGNORECASE
+        ):
             yield InspectorMessage(
                 message=f"The name of experimenter '{experimenter}' has a trailing period after a full name."
             )
