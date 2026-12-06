@@ -86,7 +86,7 @@ def check_experimenter_exists(nwbfile: NWBFile) -> Optional[InspectorMessage]:
 @register_check(importance=Importance.BEST_PRACTICE_SUGGESTION, neurodata_type=NWBFile)
 def check_experimenter_form(nwbfile: NWBFile) -> Optional[Iterable[InspectorMessage]]:
     """
-    Check the text form of each experimenter to see if it matches the DANDI regex pattern.
+    Check the text form of each experimenter against the DANDI pattern and check for a stray final period.
 
     Best Practice: :ref:`best_practice_experimenter`
     """
@@ -107,6 +107,12 @@ def check_experimenter_form(nwbfile: NWBFile) -> Optional[Iterable[InspectorMess
                     f"The name of experimenter '{experimenter}' does not match any of the accepted DANDI forms: "
                     "'LastName, Firstname', 'LastName, FirstName MiddleInitial.' or 'LastName, FirstName, MiddleName'."
                 )
+            )
+        elif re.search(r"\w{2}\.+\s*$", experimenter) and not re.search(
+            r"\b(?:Jr|Sr)\.\s*$", experimenter, flags=re.IGNORECASE
+        ):
+            yield InspectorMessage(
+                message=f"The name of experimenter '{experimenter}' has a trailing period after a full name."
             )
 
     return None
