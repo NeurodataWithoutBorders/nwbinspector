@@ -47,6 +47,22 @@ Check functions: :py:meth:`~nwbinspector.checks._general.check_name_slashes` and
 
 
 
+.. _best_practice_name_placeholder:
+
+Placeholder Objects
+~~~~~~~~~~~~~~~~~~~
+
+Some links in the schema are required, such as the :ref:`nwb-schema:devices` of an ``ElectrodeGroup`` or the
+``IntracellularElectrode`` of a ``PatchClampSeries``. When the source data does not identify the linked object,
+conversion tools write a stand-in object to make the file valid and include the word "placeholder" in its name, for
+example ``PlaceholderIntracellularElectrode``. A placeholder object says nothing about the experiment, and when
+several recordings share one it can wrongly suggest they came from the same device or electrode. Please replace
+each placeholder with an appropriately annotated object.
+
+Check function: :py:meth:`~nwbinspector.checks._general.check_name_placeholder`
+
+
+
 .. _best_practice_description:
 
 Descriptions

@@ -24,6 +24,7 @@ from ._ecephys import (
 from ._general import (
     check_description,
     check_name_colons,
+    check_name_placeholder,
     check_name_slashes,
 )
 from ._icephys import (
@@ -128,6 +129,7 @@ __all__ = [
     "check_description",
     "check_name_slashes",
     "check_name_colons",
+    "check_name_placeholder",
     "check_image_series_data_size",
     "check_image_series_external_file_format",
     "check_image_series_external_file_format_checked",
