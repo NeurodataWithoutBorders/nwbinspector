@@ -1,7 +1,13 @@
 from hdmf.common import DynamicTable, DynamicTableRegion
+from pynwb.device import Device
 
 from nwbinspector import Importance, InspectorMessage
-from nwbinspector.checks import check_description, check_name_colons, check_name_slashes
+from nwbinspector.checks import (
+    check_description,
+    check_name_colons,
+    check_name_placeholder,
+    check_name_slashes,
+)
 
 
 def test_check_name_slashes_pass():
@@ -51,6 +57,41 @@ def test_check_name_colons_fail():
         object_type="DynamicTable",
         object_name="test:ing",
         location="/",
+    )
+
+
+def test_check_name_placeholder_pass():
+    device = Device(name="Multiclamp700B")
+    assert check_name_placeholder(neurodata_object=device) is None
+
+
+def test_check_name_placeholder_fail():
+    device = Device(name="PlaceholderIntracellularDevice")
+    assert check_name_placeholder(neurodata_object=device) == InspectorMessage(
+        message=(
+            "Object name ('PlaceholderIntracellularDevice') marks it as a placeholder. Replace it with an object that "
+            "describes the one used in the experiment."
+        ),
+        importance=Importance.BEST_PRACTICE_VIOLATION,
+        check_function_name="check_name_placeholder",
+        object_type="Device",
+        object_name="PlaceholderIntracellularDevice",
+        location="/general/devices/PlaceholderIntracellularDevice",
+    )
+
+
+def test_check_name_placeholder_lowercase_fail():
+    device = Device(name="rig_placeholder")
+    assert check_name_placeholder(neurodata_object=device) == InspectorMessage(
+        message=(
+            "Object name ('rig_placeholder') marks it as a placeholder. Replace it with an object that describes the "
+            "one used in the experiment."
+        ),
+        importance=Importance.BEST_PRACTICE_VIOLATION,
+        check_function_name="check_name_placeholder",
+        object_type="Device",
+        object_name="rig_placeholder",
+        location="/general/devices/rig_placeholder",
     )
 
 

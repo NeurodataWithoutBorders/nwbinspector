@@ -25,6 +25,20 @@ def check_name_colons(neurodata_object: object) -> Optional[InspectorMessage]:
     return None
 
 
+@register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=None)
+def check_name_placeholder(neurodata_object: object) -> Optional[InspectorMessage]:
+    """Check if an object name contains the word 'placeholder', in any case."""
+    if hasattr(neurodata_object, "name") and "placeholder" in neurodata_object.name.lower():
+        return InspectorMessage(
+            message=(
+                f"Object name ('{neurodata_object.name}') marks it as a placeholder. Replace it with an object that "
+                "describes the one used in the experiment."
+            )
+        )
+
+    return None
+
+
 @register_check(importance=Importance.BEST_PRACTICE_SUGGESTION, neurodata_type=None)
 def check_description(neurodata_object: object) -> Optional[InspectorMessage]:
     """
