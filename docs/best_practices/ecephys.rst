@@ -208,3 +208,16 @@ For per-channel conversion factors, use the ``channel_conversion`` field, which 
 factors for each channel. This is particularly useful when different channels have different gain settings.
 
 Check function: :py:meth:`~nwbinspector.checks._ecephys.check_electrical_series_unscaled_data`
+
+
+.. _best_practice_electrical_series_electrodes_table:
+
+Electrical series electrode references
+--------------------------------------
+
+The ``electrodes`` field of an ``ElectricalSeries`` should reference rows in the NWB
+file's electrodes table. This lets a reader associate each channel with the
+corresponding electrode and its metadata, such as its location and electrode
+group.
+
+Check function: :py:meth:`~nwbinspector.checks._ecephys.check_electrical_series_reference_electrodes_table`

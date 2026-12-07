@@ -52,7 +52,7 @@ def check_roi_response_series_link_to_plane_segmentation(
     """
     Check that each ROI response series links to a plane segmentation.
 
-    Best Practice: TODO
+    Best Practice: :ref:`best_practice_roi_response_series_plane_segmentation`
     """
     if not isinstance(roi_response_series.rois.table, PlaneSegmentation):
         return InspectorMessage(message="rois field does not point to a PlaneSegmentation table.")
