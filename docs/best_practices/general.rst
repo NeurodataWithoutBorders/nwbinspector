@@ -56,8 +56,8 @@ Some links in the schema are required, such as the :ref:`nwb-schema:devices` of 
 ``IntracellularElectrode`` of a ``PatchClampSeries``. When the source data does not identify the linked object,
 conversion tools write a stand-in object to make the file valid and include the word "placeholder" in its name, for
 example ``PlaceholderIntracellularElectrode``. A placeholder object says nothing about the experiment, and when
-several recordings share one it can wrongly suggest they came from the same device or electrode. Replace each
-placeholder with an object that describes the one used in the experiment.
+several recordings share one it can wrongly suggest they came from the same device or electrode. Please replace
+each placeholder with an appropriately annotated object.
 
 Check function: :py:meth:`~nwbinspector.checks._general.check_name_placeholder`
 

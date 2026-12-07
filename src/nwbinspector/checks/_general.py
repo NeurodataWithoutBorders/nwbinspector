@@ -31,8 +31,8 @@ def check_name_placeholder(neurodata_object: object) -> Optional[InspectorMessag
     if hasattr(neurodata_object, "name") and "placeholder" in neurodata_object.name.lower():
         return InspectorMessage(
             message=(
-                f"Object name ('{neurodata_object.name}') marks it as a placeholder. Replace it with an object that "
-                "describes the one used in the experiment."
+                f"Object name ('{neurodata_object.name}') indicates a placeholder. Please replace it with an "
+                f"appropriately annotated {type(neurodata_object).__name__}."
             )
         )
 
