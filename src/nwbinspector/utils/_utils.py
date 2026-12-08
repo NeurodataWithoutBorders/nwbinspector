@@ -271,16 +271,28 @@ def get_nwbfiles_from_path(path: PathType) -> list[Path]:
     Given a path, return a list of NWB files.
 
     A directory whose name ends with ``.nwb.zarr`` is treated as a single NWB file (a Zarr store),
-    not as a folder to recurse into. Other directories are recursed for ``*.nwb*`` paths.
+    not as a folder to recurse into. Other directories, including directory symlinks, are
+    searched recursively for ``*.nwb*`` paths.
     """
     in_path = Path(path)
     if in_path.is_dir() and in_path.name.endswith(".nwb.zarr"):
         nwbfiles = [in_path]
     elif in_path.is_dir():
-        nwbfiles = list(in_path.rglob("*.nwb*"))
+        nwbfiles = []
+        visited = set()
+        for directory, subdirectories, filenames in os.walk(in_path, followlinks=True):
+            directory_path = Path(directory)
+            resolved = directory_path.resolve()
+            if resolved in visited:
+                subdirectories.clear()
+                continue
+            visited.add(resolved)
 
-        # Remove any macOS sidecar files
-        nwbfiles = [nwbfile for nwbfile in nwbfiles if not nwbfile.name.startswith("._")]
+            for name in subdirectories + filenames:
+                candidate = directory_path / name
+                if candidate.match("*.nwb*") and not name.startswith("._"):
+                    nwbfiles.append(candidate)
+            subdirectories[:] = [name for name in subdirectories if not name.endswith(".nwb.zarr")]
     elif in_path.is_file():
         nwbfiles = [in_path]
     else:
