@@ -680,6 +680,31 @@ def test_check_time_intervals_duration_pass_without_additional_time_columns():
     assert check_time_intervals_duration(table) is None
 
 
+def test_check_time_intervals_duration_pass_ragged_time_column():
+    """A ragged column ending in '_time' holds several times per row and should not make the check raise."""
+    table = TimeIntervals(name="trials", description="test trials")
+    table.add_column(name="target_acquire_time", description="times of each target acquisition", index=True)
+    table.add_row(start_time=0.0, stop_time=10.0, target_acquire_time=[1.0, 2.0, 3.0])
+    table.add_row(start_time=15.0, stop_time=25.0, target_acquire_time=[16.0])
+    table.add_row(start_time=30.0, stop_time=40.0, target_acquire_time=[])
+
+    assert check_time_intervals_duration(table) is None
+
+
+def test_check_time_intervals_duration_fail_ragged_time_column():
+    """The values of a ragged column ending in '_time' count toward the time extent of the table."""
+    one_year = 31557600.0
+    table = TimeIntervals(name="trials", description="test trials")
+    table.add_column(name="target_acquire_time", description="times of each target acquisition", index=True)
+    table.add_row(start_time=0.0, stop_time=10.0, target_acquire_time=[1.0, 2.0, 3.0])
+    table.add_row(start_time=15.0, stop_time=25.0, target_acquire_time=[16.0, one_year + 1000])
+
+    result = check_time_intervals_duration(table)
+    assert result is not None
+    assert "trials" in result.message
+    assert "exceeds the threshold" in result.message
+
+
 def _make_meanings_table(column_values: list, mapped_values: list) -> MeaningsTable:
     target = VectorData(name="response", description="Response codes.", data=column_values)
     meanings_table = MeaningsTable(target=target, description="Meanings of response codes.")

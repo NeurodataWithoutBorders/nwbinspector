@@ -2,7 +2,7 @@
 
 from collections import Counter
 from numbers import Real
-from typing import Iterable, Optional
+from typing import Any, Iterable, Optional
 
 import numpy as np
 from hdmf.common import DynamicTable, DynamicTableRegion, MeaningsTable, VectorIndex
@@ -350,6 +350,19 @@ def check_table_time_columns_are_not_negative(table: DynamicTable) -> Optional[I
     return None
 
 
+def _flatten_rows(rows: Any) -> np.ndarray:
+    """
+    Return every value in a selection of table rows as one flat array.
+
+    A ragged column (one with a VectorIndex) returns a list holding one array per row, and those arrays can differ
+    in length, so the selection cannot be turned into an array directly.
+    """
+    if isinstance(rows, (list, tuple)):
+        parts = [_flatten_rows(row) for row in rows]
+        return np.concatenate(parts) if parts else np.array([], dtype=float)
+    return np.asarray(rows).ravel()
+
+
 @register_check(importance=Importance.CRITICAL, neurodata_type=TimeIntervals)
 def check_time_intervals_duration(
     time_intervals: TimeIntervals, duration_threshold: float = MAX_DURATION
@@ -386,8 +399,8 @@ def check_time_intervals_duration(
             and len(time_intervals[column_name]) > 0
         ):
             data = time_intervals[column_name]
-            head = data[:NELEMS]
-            tail = data[-NELEMS:]
+            head = _flatten_rows(data[:NELEMS])
+            tail = _flatten_rows(data[-NELEMS:])
             head_all_nan = np.all(np.isnan(head))
             tail_all_nan = np.all(np.isnan(tail))
             if head_all_nan and tail_all_nan:
