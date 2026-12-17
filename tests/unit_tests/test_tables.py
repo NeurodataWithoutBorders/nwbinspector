@@ -1,5 +1,6 @@
 import json
 import platform
+import warnings
 from unittest import TestCase
 
 import numpy as np
@@ -689,6 +690,28 @@ def _make_meanings_table(column_values: list, mapped_values: list) -> MeaningsTa
     return meanings_table
 
 
+def _make_meanings_table_with_repeated_values(column_values: list, mapped_values: list) -> MeaningsTable:
+    """
+    Make a MeaningsTable that maps some values more than once, as it can be read from a file.
+
+    Since HDMF 6.3, creating such a table raises an error, while reading one from a file only warns. So the table is
+    created in construct mode, the way HDMF creates it when reading a file.
+    """
+    target = VectorData(name="response", description="Response codes.", data=column_values)
+    columns = [
+        VectorData(name="value", description="The values.", data=list(mapped_values)),
+        VectorData(
+            name="meaning", description="The meanings.", data=[f"The meaning of {value}." for value in mapped_values]
+        ),
+    ]
+    meanings_table = MeaningsTable.__new__(MeaningsTable, in_construct_mode=True)
+    with warnings.catch_warnings():
+        warnings.filterwarnings(action="ignore", message=".*more than one row for the same value.*")
+        meanings_table.__init__(target=target, description="Meanings of response codes.", columns=columns)
+
+    return meanings_table
+
+
 def test_check_meanings_table_includes_all_values_pass():
     meanings_table = _make_meanings_table(column_values=["go", "stop", "go"], mapped_values=["go", "stop"])
 
@@ -822,7 +845,7 @@ def test_check_meanings_table_values_unique_pass():
 
 
 def test_check_meanings_table_values_unique_fail():
-    meanings_table = _make_meanings_table(
+    meanings_table = _make_meanings_table_with_repeated_values(
         column_values=["go", "stop"], mapped_values=["go", "stop", "go", "pause", "stop", "go"]
     )
 
@@ -841,7 +864,7 @@ def test_check_meanings_table_values_unique_fail():
 
 def test_check_meanings_table_values_unique_lists_only_a_few_values():
     mapped_values = [f"code_{index}" for index in range(8)] * 2
-    meanings_table = _make_meanings_table(column_values=["code_0"], mapped_values=mapped_values)
+    meanings_table = _make_meanings_table_with_repeated_values(column_values=["code_0"], mapped_values=mapped_values)
 
     message = check_meanings_table_values_unique(meanings_table=meanings_table).message
     assert "'code_4' (2 entries)" in message
@@ -851,7 +874,7 @@ def test_check_meanings_table_values_unique_lists_only_a_few_values():
 
 def test_check_meanings_table_values_unique_compares_types():
     """Text read from a file can be bytes and matches str, but the integer 1 and the string "1" are distinct."""
-    meanings_table = _make_meanings_table(column_values=[1], mapped_values=[1, "1", "go", b"go"])
+    meanings_table = _make_meanings_table_with_repeated_values(column_values=[1], mapped_values=[1, "1", "go", b"go"])
 
     message = check_meanings_table_values_unique(meanings_table=meanings_table).message
     assert "'go' (2 entries)" in message
