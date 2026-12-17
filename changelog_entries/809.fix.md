@@ -1,0 +1,1 @@
+Fixed `check_time_series_duration` reporting a rounded duration for a `TimeSeries` read from Zarr with HDMF 6.3, which reads the `rate` as a `numpy.float32`. Also updated the `check_meanings_table_values_unique` tests to build a `MeaningsTable` with repeated values the way HDMF reads one from a file, since HDMF 6.3 raises an error when one is created.
