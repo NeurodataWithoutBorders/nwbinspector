@@ -2,6 +2,7 @@
 
 import re
 from datetime import datetime
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Iterable, Optional
 
@@ -23,6 +24,21 @@ duration_regex = (
 )
 species_form_regex = r"([A-Z][a-z]* [a-z]+)|(http://purl.obolibrary.org/obo/NCBITaxon_\d+)"
 weight_form_regex = r"(?i)^\d+(\.\d+)? (kg|g|mg|ug|μg|ng|pg)$"
+
+# The species listed by at least 9 dandisets on the DANDI Archive (December 2026). "Bos taurus" is left out because
+# the real species "Bos gaurus" would be reported as a misspelling of it.
+COMMON_SPECIES = [
+    "Caenorhabditis elegans",
+    "Cricetulus griseus",
+    "Danio rerio",
+    "Drosophila melanogaster",
+    "Homo sapiens",
+    "Macaca fascicularis",
+    "Macaca mulatta",
+    "Macaca nemestrina",
+    "Mus musculus",
+    "Rattus norvegicus",
+]
 
 PROCESSING_MODULE_CONFIG = ["ophys", "ecephys", "icephys", "behavior", "misc", "ogen", "retinotopy"]
 
@@ -393,6 +409,29 @@ def check_subject_species_form(subject: Subject) -> Optional[InspectorMessage]:
                 f"Subject species '{subject.species}' should either be in Latin binomial form (e.g., 'Mus musculus' and "
                 "'Homo sapiens') or be a NCBI taxonomy link (e.g., 'http://purl.obolibrary.org/obo/NCBITaxon_280675')."
             ),
+        )
+
+    return None
+
+
+@register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=Subject)
+def check_subject_species_misspelling(subject: Subject) -> Optional[InspectorMessage]:
+    """
+    Check if the subject species looks like a misspelling of a species that is common on the DANDI Archive.
+
+    Best Practice: :ref:`best_practice_subject_species`
+    """
+    species = subject.species
+    if not species or species in COMMON_SPECIES:
+        return None
+    if not re.fullmatch(species_form_regex, species):  # already reported by check_subject_species_form
+        return None
+
+    # The cutoff is above the similarity of real relatives, such as "Caenorhabditis latens" to "Caenorhabditis elegans"
+    close_matches = get_close_matches(species, COMMON_SPECIES, n=1, cutoff=0.9)
+    if close_matches:
+        return InspectorMessage(
+            message=f"Subject species '{species}' may be misspelled. Did you mean '{close_matches[0]}'?"
         )
 
     return None

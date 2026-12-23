@@ -36,9 +36,13 @@ from nwbinspector.checks import (
     check_subject_sex,
     check_subject_species_exists,
     check_subject_species_form,
+    check_subject_species_misspelling,
     check_subject_weight,
 )
-from nwbinspector.checks._nwbfile_metadata import PROCESSING_MODULE_CONFIG
+from nwbinspector.checks._nwbfile_metadata import (
+    COMMON_SPECIES,
+    PROCESSING_MODULE_CONFIG,
+)
 from nwbinspector.testing import make_minimal_nwbfile
 
 minimal_nwbfile = make_minimal_nwbfile()
@@ -736,6 +740,59 @@ def test_check_subject_species_c_elegans():
         object_name="subject",
         location="/general/subject",
     )
+
+
+@pytest.mark.parametrize(
+    "species, expected",
+    [
+        ("Muus musculus", "Mus musculus"),
+        ("Mus muscullus", "Mus musculus"),
+        ("Mus musclus", "Mus musculus"),
+        ("Rattus norvegicis", "Rattus norvegicus"),
+        ("Homo sapien", "Homo sapiens"),
+        ("Macacca mulatta", "Macaca mulatta"),
+        ("Macaca fasicularis", "Macaca fascicularis"),
+        ("Macaca nemistrina", "Macaca nemestrina"),
+        ("Cricetulus grisius", "Cricetulus griseus"),
+        ("Danio reiro", "Danio rerio"),
+        ("Drosophila melangaster", "Drosophila melanogaster"),
+        ("Caenorhabditis elegens", "Caenorhabditis elegans"),
+    ],
+)
+def test_check_subject_species_misspelling_fail(species, expected):
+    subject = Subject(subject_id="001", species=species)
+
+    assert check_subject_species_misspelling(subject) == InspectorMessage(
+        message=f"Subject species '{species}' may be misspelled. Did you mean '{expected}'?",
+        importance=Importance.BEST_PRACTICE_VIOLATION,
+        check_function_name="check_subject_species_misspelling",
+        object_type="Subject",
+        object_name="subject",
+        location="/general/subject",
+    )
+
+
+@pytest.mark.parametrize(
+    "species",
+    [
+        *COMMON_SPECIES,
+        "Bos gaurus",  # would be reported if "Bos taurus" were in the list
+        # real species with names similar to a common one
+        "Caenorhabditis dolens",
+        "Caenorhabditis latens",
+        "Danio kerri",
+        "Drosophila melanosoma",
+        "Macaca fuscata",
+        "Mus musculoides",
+        "Mus spretus",
+        "http://purl.obolibrary.org/obo/NCBITaxon_10090",
+        "mus musculus",  # reported by check_subject_species_form
+        None,  # reported by check_subject_species_exists
+    ],
+)
+def test_check_subject_species_misspelling_pass(species):
+    subject = Subject(subject_id="001", species=species)
+    assert check_subject_species_misspelling(subject) is None
 
 
 def test_pass_check_subject_age():

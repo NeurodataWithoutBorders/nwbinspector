@@ -73,6 +73,7 @@ from ._nwbfile_metadata import (
     check_subject_sex,
     check_subject_species_exists,
     check_subject_species_form,
+    check_subject_species_misspelling,
     check_subject_weight,
 )
 from ._ogen import (
@@ -216,4 +217,5 @@ __all__ = [
     "check_intracellular_electrode_location_allen_ccf",
     "check_units_table_has_spikes",
     "check_electrodes_placeholder_coordinates",
+    "check_subject_species_misspelling",
 ]
