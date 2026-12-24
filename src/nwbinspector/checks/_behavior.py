@@ -112,3 +112,36 @@ def check_spatial_series_unit(spatial_series: SpatialSeries) -> Optional[Inspect
         )
 
     return None
+
+
+@register_check(importance=Importance.BEST_PRACTICE_SUGGESTION, neurodata_type=SpatialSeries)
+def check_spatial_series_meters_range(
+    spatial_series: SpatialSeries, nelems: int = 200, max_range: float = 100.0
+) -> Optional[InspectorMessage]:
+    """
+    Check that SpatialSeries with units of meters do not cover an implausibly large range.
+
+    Best Practice: :ref:`best_practice_spatial_series_values`
+    """
+    if spatial_series.unit != "meters" or spatial_series.get_ancestor("CompassDirection") is not None:
+        return None
+
+    # Sample the whole series, since the animal may be still or not yet tracked at the start.
+    step = max(1, len(spatial_series.data) // nelems)
+    data = np.asarray(spatial_series.data[::step], dtype=float)
+    data = data * spatial_series.conversion + spatial_series.offset
+    if np.all(np.isnan(data)):
+        return None
+
+    # Leave out the lowest and highest 1% so that a few tracking glitches do not count.
+    low, high = np.nanpercentile(data, [1, 99], axis=0)
+    data_range = np.nanmax(high - low)
+    if data_range > max_range:
+        return InspectorMessage(
+            message=(
+                f"SpatialSeries has unit 'meters' but its values cover {data_range:.0f} m. "
+                "Check that the unit and conversion are correct."
+            )
+        )
+
+    return None
