@@ -245,7 +245,8 @@ def check_time_series_duration(
     # Calculate duration from starting_time and rate if timestamps not available
     elif time_series.rate is not None and time_series.rate > 0:
         num_samples = data_shape[0]
-        duration = (num_samples - 1) / time_series.rate
+        # Since HDMF 6.3, a rate read from Zarr can be a numpy.float32, which would make the division lose precision
+        duration = (num_samples - 1) / float(time_series.rate)
 
     # If we have a duration, check if it exceeds the threshold
     if duration is not None and duration > duration_threshold:

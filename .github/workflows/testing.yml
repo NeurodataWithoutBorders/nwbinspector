@@ -47,7 +47,7 @@ jobs:
       - name: Run pytest with coverage
         run: pytest -rsx --cov=nwbinspector --cov-report xml:./coverage.xml
 
-      - if: ${{ matrix.python-version == '3.10' && matrix.os == 'ubuntu-latest' }}
+      - if: ${{ matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest' }}
         name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:
