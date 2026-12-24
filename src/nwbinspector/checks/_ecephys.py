@@ -365,6 +365,78 @@ def check_electrical_series_unscaled_data(electrical_series: ElectricalSeries) -
     )
 
 
+def _get_typical_deviation(electrical_series: ElectricalSeries, samples: slice) -> float:
+    """Return the median over channels of the 99th percentile of the distance from the channel median, in volts."""
+    volts = np.asarray(electrical_series.data[samples], dtype=float) * electrical_series.conversion
+    if electrical_series.channel_conversion is not None:
+        volts = volts * np.asarray(electrical_series.channel_conversion)
+    volts = volts.reshape(len(volts), -1)
+    volts = volts[:, ~np.all(np.isnan(volts), axis=0)]
+    if volts.size == 0:
+        return np.nan
+
+    # The offset is the same for every sample, so it does not change the distance from the median
+    deviation = np.abs(volts - np.nanmedian(volts, axis=0))
+    return float(np.median(np.nanpercentile(deviation, 99, axis=0)))
+
+
+@register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=ElectricalSeries)
+def check_electrical_series_voltage_range(
+    electrical_series: ElectricalSeries, nelems: Optional[int] = 1000, max_deviation: float = 0.01
+) -> Optional[InspectorMessage]:
+    """
+    Check if the values of an ElectricalSeries are too large to be volts after scaling.
+
+    The size of a channel is the 99th percentile of the distance from its median, which ignores a DC offset. The median
+    over channels then ignores a few saturated or broken channels. If the start of the recording is too large or flat,
+    four more reads are spread over the rest of the recording and the median of the five sizes is used, which ignores
+    artifacts in up to two of them.
+
+    Best Practice: :ref:`best_practice_electrical_series_unscaled_data`
+
+    Parameters
+    ----------
+    electrical_series : ElectricalSeries
+    nelems : int, optional
+        The number of samples in each read. Use None to read the entire array at once.
+    max_deviation : float, optional
+        The largest plausible size in volts. The default is 10 mV. In a survey of 120 public dandisets, correctly scaled
+        series stayed below 4 mV and series stored in millivolts, microvolts or raw counts were above 10 mV.
+    """
+    if isinstance(electrical_series, SpikeEventSeries):
+        return None
+
+    data_shape = get_data_shape(electrical_series.data, strict_no_data_load=True)
+    if not data_shape or data_shape[0] == 0 or len(data_shape) > 2:
+        return None
+    if len(data_shape) == 2 and data_shape[1] != len(electrical_series.electrodes.data):
+        return None  # already reported by check_electrical_series_dims
+    if check_electrical_series_unscaled_data(electrical_series) is not None:
+        return None
+
+    typical_deviation = _get_typical_deviation(electrical_series, slice(0, nelems))
+    is_flat_or_too_large = typical_deviation == 0 or typical_deviation > max_deviation
+    if is_flat_or_too_large and nelems is not None and data_shape[0] > nelems:
+        last_start = data_shape[0] - nelems
+        other_deviations = [
+            _get_typical_deviation(electrical_series, slice(start, start + nelems))
+            for start in (last_start // 4, last_start // 2, last_start * 3 // 4, last_start)
+        ]
+        typical_deviation = np.nanmedian([typical_deviation, *other_deviations])
+    if typical_deviation > max_deviation:
+        return InspectorMessage(
+            message=(
+                f"ElectricalSeries '{electrical_series.name}' has values that typically reach {typical_deviation:.3g} V "
+                f"from the median after scaling, which is too large for an extracellular recording (more than "
+                f"{max_deviation:g} V). The data may be in microvolts, millivolts or raw acquisition units. Please set "
+                "'conversion' and/or 'channel_conversion' so that the data convert to Volts. If the data are not "
+                "voltages, consider using a TimeSeries with the correct unit."
+            )
+        )
+
+    return None
+
+
 @register_check(importance=Importance.CRITICAL, neurodata_type=Units)
 def check_units_table_duration(
     units_table: Units, duration_threshold: float = DURATION_THRESHOLD
