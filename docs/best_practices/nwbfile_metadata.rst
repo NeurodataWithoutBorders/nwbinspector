@@ -247,6 +247,10 @@ The ``species`` of a :ref:`nwb-schema:sec-Subject` should be set to the proper :
 
 Check function: :py:meth:`~nwbinspector.checks._nwbfile_metadata.check_subject_species_form`
 
+Make sure the name is spelled correctly. Checks that apply to one species, such as the brain area checks for mice, are skipped when its name is misspelled.
+
+Check function: :py:meth:`~nwbinspector.checks._nwbfile_metadata.check_subject_species_misspelling`
+
 
 
 Subject Strain
