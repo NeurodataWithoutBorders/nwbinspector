@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: ["ubuntu-latest", "windows-latest"]  # TODO: update mac and streaming methods
-        python-version: ["3.10", "3.13"]
+        python-version: ["3.11", "3.13"]
     steps:
       - uses: actions/checkout@v6
       - run: git fetch --prune --unshallow --tags
@@ -43,7 +43,7 @@ jobs:
       - name: Run pytest on streaming-based read_nwbfile tests
         run: pytest -rsx --cov=nwbinspector --cov-report xml:./coverage.xml tests/read_nwbfile_streaming_tests.py
 
-      - if: ${{ matrix.python-version == '3.10' && matrix.os == 'ubuntu-latest' }}
+      - if: ${{ matrix.python-version == '3.11' && matrix.os == 'ubuntu-latest' }}
         name: Upload coverage to Codecov
         uses: codecov/codecov-action@v5
         with:

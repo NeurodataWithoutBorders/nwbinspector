@@ -6,7 +6,7 @@ If you haven't checked it out already, please read the :nwb-overview:`NWB Overvi
 
 The NWBInspector tool offers convenient command-line usage via any standard Conda or Python terminal.
 
-To install the package in a Python v3.10+ environment, run:
+To install the package in a Python v3.11+ environment, run:
 
 ::
 
