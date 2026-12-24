@@ -16,6 +16,7 @@ from nwbinspector.checks import (
     check_electrical_series_dims,
     check_electrical_series_reference_electrodes_table,
     check_electrical_series_unscaled_data,
+    check_electrical_series_voltage_range,
     check_electrodes_location_allen_ccf,
     check_electrodes_placeholder_coordinates,
     check_negative_spike_times,
@@ -27,6 +28,7 @@ from nwbinspector.checks import (
     check_units_table_duration,
     check_units_table_has_spikes,
 )
+from nwbinspector.testing import make_minimal_nwbfile
 
 
 def test_check_units_table_has_spikes_fail():
@@ -952,3 +954,138 @@ def test_check_electrodes_placeholder_coordinates_skipped_before_schema_2_5():
     new_messages = list(run_checks(nwbfile=nwbfile, checks=checks, nwb_schema_version=Version("2.5.0")))
     assert [message for message in old_messages if message is not None] == []
     assert len([message for message in new_messages if message is not None]) == 1
+
+
+class TestCheckElectricalSeriesVoltageRange(TestCase):
+    """Tests for check_electrical_series_voltage_range."""
+
+    def setUp(self):
+        nwbfile = make_minimal_nwbfile()
+        device = nwbfile.create_device(name="dev")
+        group = nwbfile.create_electrode_group(
+            name="electrode_group", description="desc", location="loc", device=device
+        )
+        for _ in range(3):
+            nwbfile.add_electrode(location="unknown", group=group)
+        self.electrodes = nwbfile.create_electrode_table_region(region=[0, 1, 2], description="three elecs")
+        # a sine with an amplitude of 100 on each channel, such as 100 uV
+        self.data = np.tile(100.0 * np.sin(np.linspace(0, 20 * np.pi, 2000))[:, np.newaxis], (1, 3))
+
+    def make_series(self, data=None, **kwargs):
+        return ElectricalSeries(
+            name="elec_series",
+            description="desc",
+            data=self.data if data is None else data,
+            electrodes=self.electrodes,
+            rate=30_000.0,
+            **kwargs,
+        )
+
+    def test_fail_microvolts_without_conversion(self):
+        assert check_electrical_series_voltage_range(self.make_series()) == InspectorMessage(
+            message=(
+                "ElectricalSeries 'elec_series' has values that typically reach 100 V from the median after scaling, "
+                "which is too large for an extracellular recording (more than 0.01 V). The data may be in microvolts, "
+                "millivolts or raw acquisition units. Please set 'conversion' and/or 'channel_conversion' so that the "
+                "data convert to Volts. If the data are not voltages, consider using a TimeSeries with the correct unit."
+            ),
+            importance=Importance.BEST_PRACTICE_VIOLATION,
+            check_function_name="check_electrical_series_voltage_range",
+            object_type="ElectricalSeries",
+            object_name="elec_series",
+            location="/",
+        )
+
+    def test_fail_millivolts_without_conversion(self):
+        assert check_electrical_series_voltage_range(self.make_series(data=self.data * 1e-3)) is not None
+
+    def test_fail_int_data_with_only_offset_set(self):
+        electrical_series = self.make_series(data=self.data.astype("int16"), offset=-0.0064)
+        assert check_electrical_series_voltage_range(electrical_series) is not None
+
+    def test_fail_wrong_channel_conversion(self):
+        electrical_series = self.make_series(channel_conversion=[1.0, 1.0, 1.0], conversion=0.195)
+        assert check_electrical_series_voltage_range(electrical_series) is not None
+
+    def test_fail_single_channel(self):
+        electrical_series = self.make_series(data=self.data[:, 0])
+        assert check_electrical_series_voltage_range(electrical_series) is not None
+
+    def test_pass_conversion(self):
+        assert check_electrical_series_voltage_range(self.make_series(conversion=1e-6)) is None
+
+    def test_pass_channel_conversion(self):
+        assert check_electrical_series_voltage_range(self.make_series(channel_conversion=[1e-6] * 3)) is None
+
+    def test_pass_conversion_and_channel_conversion(self):
+        electrical_series = self.make_series(conversion=1e-3, channel_conversion=[1e-3] * 3)
+        assert check_electrical_series_voltage_range(electrical_series) is None
+
+    def test_pass_large_offset(self):
+        assert check_electrical_series_voltage_range(self.make_series(conversion=1e-6, offset=1.0)) is None
+        assert check_electrical_series_voltage_range(self.make_series(data=self.data + 1e6, conversion=1e-6)) is None
+
+    def test_pass_one_saturated_channel(self):
+        self.data[:, 0] *= 1e4
+        assert check_electrical_series_voltage_range(self.make_series(conversion=1e-6)) is None
+
+    def test_pass_brief_artifact(self):
+        self.data[500:505] = 1e6
+        assert check_electrical_series_voltage_range(self.make_series(conversion=1e-6)) is None
+
+    def test_pass_nan(self):
+        self.data[:, 0] = np.nan
+        assert check_electrical_series_voltage_range(self.make_series(conversion=1e-6)) is None
+        self.data[:] = np.nan
+        assert check_electrical_series_voltage_range(self.make_series()) is None
+
+    def test_pass_int_data_reported_by_unscaled_check(self):
+        electrical_series = self.make_series(data=self.data.astype("int16"))
+        assert check_electrical_series_unscaled_data(electrical_series) is not None
+        assert check_electrical_series_voltage_range(electrical_series) is None
+
+    def test_pass_transposed_data(self):
+        assert check_electrical_series_voltage_range(self.make_series(data=self.data.T)) is None
+
+    def test_pass_spike_event_series(self):
+        spike_event_series = SpikeEventSeries(
+            name="spikes", data=self.data[:, np.newaxis, :], timestamps=np.arange(2000.0), electrodes=self.electrodes
+        )
+        assert check_electrical_series_voltage_range(spike_event_series) is None
+
+    def test_pass_artifacts_in_two_reads(self):
+        """With nelems=400 the five reads cover all 2000 samples."""
+        self.data[:200] = np.linspace(-1e6, 1e6, 200)[:, np.newaxis]
+        electrical_series = self.make_series(conversion=1e-6)
+        assert check_electrical_series_voltage_range(electrical_series, nelems=400) is None
+        self.data[1800:] = np.linspace(-1e6, 1e6, 200)[:, np.newaxis]
+        electrical_series = self.make_series(conversion=1e-6)
+        assert check_electrical_series_voltage_range(electrical_series, nelems=400) is None
+
+    def test_fail_flat_start(self):
+        self.data[:400] = 0.0
+        assert check_electrical_series_voltage_range(self.make_series(), nelems=400) is not None
+
+    def test_pass_flat_start(self):
+        self.data[:400] = 0.0
+        assert check_electrical_series_voltage_range(self.make_series(conversion=1e-6), nelems=400) is None
+        self.data[:] = 0.0
+        assert check_electrical_series_voltage_range(self.make_series(), nelems=400) is None
+
+    def test_fail_quiet_middle(self):
+        """Most of the reads are too large, so the series is reported."""
+        self.data[600:1400] = 0.0
+        assert check_electrical_series_voltage_range(self.make_series(), nelems=400) is not None
+
+    def test_fail_nan_after_start(self):
+        self.data[1000:] = np.nan
+        assert check_electrical_series_voltage_range(self.make_series(), nelems=400) is not None
+
+    def test_fail_fewer_samples_than_nelems(self):
+        assert check_electrical_series_voltage_range(self.make_series(data=self.data[:500])) is not None
+
+    def test_nelems(self):
+        """The rest of the recording is read only if the start is too large or flat."""
+        self.data[:1000] *= 1e-5
+        assert check_electrical_series_voltage_range(self.make_series()) is None
+        assert check_electrical_series_voltage_range(self.make_series(), nelems=None) is not None
