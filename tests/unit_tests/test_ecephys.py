@@ -1062,6 +1062,13 @@ class TestCheckElectricalSeriesVoltageRange(TestCase):
         electrical_series = self.make_series(conversion=1e-6)
         assert check_electrical_series_voltage_range(electrical_series, nelems=400) is None
 
+    def test_pass_artifact_in_short_series(self):
+        """The series is only slightly longer than nelems, so the reads are shorter and do not overlap."""
+        data = self.data[:1250].copy()
+        data[560:592] = 1e6
+        assert check_electrical_series_voltage_range(self.make_series(data=data, conversion=1e-6)) is None
+        assert check_electrical_series_voltage_range(self.make_series(data=data)) is not None
+
     def test_fail_flat_start(self):
         self.data[:400] = 0.0
         assert check_electrical_series_voltage_range(self.make_series(), nelems=400) is not None

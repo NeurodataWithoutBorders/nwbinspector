@@ -389,7 +389,7 @@ def check_electrical_series_voltage_range(
 
     The size of a channel is the 99th percentile of the distance from its median, which ignores a DC offset. The median
     over channels then ignores a few saturated or broken channels. If the start of the recording is too large or flat,
-    four more reads are spread over the rest of the recording and the median of the five sizes is used, which ignores
+    five reads that do not overlap are spread over the recording and the median of the five sizes is used, which ignores
     artifacts in up to two of them.
 
     Best Practice: :ref:`best_practice_electrical_series_unscaled_data`
@@ -398,7 +398,7 @@ def check_electrical_series_voltage_range(
     ----------
     electrical_series : ElectricalSeries
     nelems : int, optional
-        The number of samples in each read. Use None to read the entire array at once.
+        The largest number of samples in each read. Use None to read the entire array at once.
     max_deviation : float, optional
         The largest plausible size in volts. The default is 10 mV. In a survey of 120 public dandisets, correctly scaled
         series stayed below 4 mV and series stored in millivolts, microvolts or raw counts were above 10 mV.
@@ -417,12 +417,14 @@ def check_electrical_series_voltage_range(
     typical_deviation = _get_typical_deviation(electrical_series, slice(0, nelems))
     is_flat_or_too_large = typical_deviation == 0 or typical_deviation > max_deviation
     if is_flat_or_too_large and nelems is not None and data_shape[0] > nelems:
-        last_start = data_shape[0] - nelems
-        other_deviations = [
-            _get_typical_deviation(electrical_series, slice(start, start + nelems))
-            for start in (last_start // 4, last_start // 2, last_start * 3 // 4, last_start)
+        # Shorter reads on a short series, so that they do not overlap and share an artifact
+        read_length = min(nelems, data_shape[0] // 5)
+        last_start = data_shape[0] - read_length
+        deviations = [
+            _get_typical_deviation(electrical_series, slice(start, start + read_length))
+            for start in (0, last_start // 4, last_start // 2, last_start * 3 // 4, last_start)
         ]
-        typical_deviation = np.nanmedian([typical_deviation, *other_deviations])
+        typical_deviation = np.nanmedian(deviations)
     if typical_deviation > max_deviation:
         return InspectorMessage(
             message=(
