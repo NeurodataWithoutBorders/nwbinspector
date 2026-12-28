@@ -207,4 +207,10 @@ convert to Volts).
 For per-channel conversion factors, use the ``channel_conversion`` field, which allows specifying different scaling
 factors for each channel. This is particularly useful when different channels have different gain settings.
 
-Check function: :py:meth:`~nwbinspector.checks._ecephys.check_electrical_series_unscaled_data`
+Float data also needs a ``conversion`` if it is not in Volts. For example, data in microvolts needs ``conversion=1e-6``.
+Extracellular signals are usually well below 10 mV, so larger values after scaling often mean that the ``conversion`` is
+missing or wrong. Signals that are not voltages, such as normalized traces, can be stored in a
+:ref:`nwb-schema:sec-TimeSeries` with the correct ``unit``.
+
+Check functions: :py:meth:`~nwbinspector.checks._ecephys.check_electrical_series_unscaled_data`,
+:py:meth:`~nwbinspector.checks._ecephys.check_electrical_series_voltage_range`
