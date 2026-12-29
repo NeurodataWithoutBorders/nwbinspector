@@ -607,6 +607,17 @@ def test_check_subject_proper_age_range_pass():
     assert check_subject_proper_age_range(subject) is None
 
 
+@pytest.mark.parametrize("age", ["P1.5Y/P2Y", "P0.5M/P1M", "P11M/P1Y", "P1Y2W/P1Y3W", "P30D/P1M", "P90D/P0.5Y"])
+def test_check_subject_proper_age_range_years_and_months_pass(age):
+    """Fractional years and months used to raise a ValueError."""
+    assert check_subject_proper_age_range(Subject(subject_id="001", sex="M", age=age)) is None
+
+
+@pytest.mark.parametrize("age", ["P2Y/P1.5Y", "P1Y/P12M", "P0.5Y/P6M", "P31D/P1M", "P1Y/P365D"])
+def test_check_subject_proper_age_range_years_and_months_fail(age):
+    assert check_subject_proper_age_range(Subject(subject_id="001", sex="M", age=age)) is not None
+
+
 def test_check_subject_proper_age_range_fail():
     subject = Subject(subject_id="001", age="P3D/P1D")
     assert check_subject_proper_age_range(subject) == InspectorMessage(
