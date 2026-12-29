@@ -6,6 +6,7 @@ from unittest import TestCase
 
 import h5py
 import numpy as np
+import pytest
 from pynwb import NWBContainer, NWBFile
 from pynwb.image import ImageSeries
 
@@ -91,6 +92,53 @@ class TestNWBContainers(TestCase):
         with h5py.File(name=self.file_path, mode="w") as file:
             nwb_container = self.add_dataset_to_nwb_container(file=file, gb_size=0.001)
             self.assertIsNone(obj=check_large_dataset_compression(nwb_container=nwb_container))
+
+
+def _create_dataset_with_filters(file, filter_ids):
+    """
+    Create an empty 8 MB dataset in a single chunk with the given HDF5 filters.
+
+    The filters are optional, so that HDF5 accepts the ones of plugins that are not installed.
+    """
+    shape = (1_000_000,)
+    creation_properties = h5py.h5p.create(h5py.h5p.DATASET_CREATE)
+    creation_properties.set_chunk(shape)
+    for filter_id in filter_ids:
+        creation_properties.set_filter(filter_id, h5py.h5z.FLAG_OPTIONAL, (1,))
+    dataset_id = h5py.h5d.create(
+        file.id, b"test_dataset", h5py.h5t.NATIVE_DOUBLE, h5py.h5s.create_simple(shape), creation_properties
+    )
+    return h5py.Dataset(dataset_id)
+
+
+ZSTD, BLOSC, SHUFFLE, FLETCHER32 = 32015, 32001, h5py.h5z.FILTER_SHUFFLE, h5py.h5z.FILTER_FLETCHER32
+
+
+@pytest.mark.parametrize(
+    "filter_ids, is_compressed",
+    [
+        ([], False),
+        ([SHUFFLE], False),
+        ([FLETCHER32], False),
+        ([h5py.h5z.FILTER_DEFLATE], True),
+        ([ZSTD], True),
+        ([BLOSC], True),
+        ([SHUFFLE, ZSTD], True),
+    ],
+)
+def test_compression_checks_recognize_filters(tmp_path, filter_ids, is_compressed):
+    """Before h5py 3.16, `h5py.Dataset.compression` is None for the filters of plugins, such as Zstd and Blosc."""
+    with h5py.File(name=tmp_path / "test.h5", mode="w") as file:
+        nwb_container = NWBContainer(name="test_container")
+        nwb_container.fields.update(dataset=_create_dataset_with_filters(file=file, filter_ids=filter_ids))
+
+        results = [
+            check_small_dataset_compression(nwb_container=nwb_container, mb_lower_bound=1.0),
+            check_large_dataset_compression(nwb_container=nwb_container, gb_lower_bound=0.001),
+            check_single_chunk_dataset(nwb_container=nwb_container),
+        ]
+
+    assert [result is None for result in results] == [is_compressed] * 3
 
 
 def test_no_error_raised_when_dataset_is_compressed():

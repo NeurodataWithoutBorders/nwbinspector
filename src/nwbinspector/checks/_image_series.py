@@ -3,6 +3,7 @@
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Iterable, Optional
 
+import h5py
 from pynwb import NWBFile
 from pynwb.image import ImageSeries
 from pynwb.ophys import TwoPhotonSeries
@@ -10,6 +11,7 @@ from pynwb.ophys import TwoPhotonSeries
 from .._registration import Importance, InspectorMessage, register_check
 from ..tools import get_nwbfile_path_from_internal_object
 from ..utils import is_module_installed
+from ..utils._utils import _is_hdf5_dataset_compressed
 
 
 @register_check(importance=Importance.CRITICAL, neurodata_type=ImageSeries)
@@ -194,7 +196,7 @@ def check_image_series_data_size(image_series: ImageSeries, gb_lower_bound: floa
 
     data = image_series.data
 
-    if getattr(data, "compression", None) is not None:
+    if isinstance(data, h5py.Dataset) and _is_hdf5_dataset_compressed(dataset=data):
         data_size_gb = data.id.get_storage_size() / 1e9
     else:
         data_size_gb = data.size * data.dtype.itemsize / 1e9
