@@ -233,6 +233,7 @@ def _nwbinspector_cli(
         reverse=handled_reverse,
         detailed=detailed,
         nfiles_detected=nfiles_detected,
+        config=config,
     )
     print_to_console(formatted_messages=formatted_messages)
     if report_file_path is not None:
