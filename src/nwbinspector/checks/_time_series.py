@@ -48,6 +48,11 @@ def check_data_orientation(time_series: TimeSeries) -> Optional[InspectorMessage
     if isinstance(time_series, SpikeEventSeries):
         return None
 
+    # Skip this check for ImageSeries (including OnePhotonSeries and TwoPhotonSeries), since it is common for a frame to
+    # have more pixels along one side than the recording has frames, so the shape does not show which axis is time
+    if isinstance(time_series, ImageSeries):
+        return None
+
     if time_series.data is None:
         return None
 
