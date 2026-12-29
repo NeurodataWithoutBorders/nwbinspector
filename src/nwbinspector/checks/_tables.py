@@ -44,8 +44,8 @@ def check_dynamic_table_region_data_validity(
 
 @register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=DynamicTable)
 def check_empty_table(table: DynamicTable) -> Optional[InspectorMessage]:
-    """Check if a DynamicTable is empty."""
-    if len(table.id) == 0:
+    """Check if a DynamicTable has neither rows nor columns."""
+    if len(table.id) == 0 and len(table.columns) == 0:
         return InspectorMessage(message="This table has no data added to it.")
 
     return None
@@ -172,7 +172,7 @@ def check_column_binary_capability(
         load the entire arrays.
     """
     if len(table.id) == 0:
-        return None  # an empty table is reported by check_empty_table
+        return None  # there are no values to check
 
     pre_defined_column_names = [column["name"] for column in getattr(table, "__columns__", list())]
     for column in table.columns:
@@ -256,7 +256,7 @@ def check_table_values_for_dict(
 ) -> Optional[Iterable[InspectorMessage]]:
     """Check if any values in a row or column of a table contain a string casting of a Python dictionary."""
     if len(table.id) == 0:
-        return None  # an empty table is reported by check_empty_table
+        return None  # there are no values to check
 
     for column in table.columns:
         if not hasattr(column, "data") or isinstance(column, VectorIndex) or not isinstance(column.data[0], str):
@@ -278,7 +278,7 @@ def check_table_values_for_dict(
 def check_col_not_nan(table: DynamicTable, nelems: Optional[int] = NELEMS) -> Optional[Iterable[InspectorMessage]]:
     """Check if all the values in a single column of a table are NaN."""
     if len(table.id) == 0:
-        return None  # an empty table is reported by check_empty_table
+        return None  # there are no values to check
 
     for column in table.columns:
         if (
@@ -335,7 +335,7 @@ def check_table_time_columns_are_not_negative(table: DynamicTable) -> Optional[I
     table: DynamicTable
     """
     if len(table.id) == 0:
-        return None  # an empty table is reported by check_empty_table
+        return None  # there are no values to check
 
     for column_name in table.colnames:
         if column_name.endswith("_time"):

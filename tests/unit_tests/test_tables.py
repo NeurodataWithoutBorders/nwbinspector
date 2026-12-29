@@ -115,6 +115,10 @@ def test_check_empty_table_without_data():
     )
 
 
+def test_check_empty_table_pass_columns_without_rows():
+    assert check_empty_table(table=_make_empty_table_with_columns()) is None
+
+
 def test_check_time_intervals_start_time_not_constant_fail_all_zero():
     time_intervals = TimeIntervals(name="test_table", description="desc")
     time_intervals.add_row(start_time=0.0, stop_time=1.0)
@@ -760,7 +764,7 @@ def test_check_meanings_table_includes_all_values_lists_only_a_few_values():
 
 
 def _make_empty_table_with_columns() -> DynamicTable:
-    """A table with declared columns but no rows, which is valid NWB and should only trigger check_empty_table."""
+    """A table with declared columns but no rows, which is valid NWB and which the table checks should not flag."""
     table = DynamicTable(name="test_table", description="")
     table.add_column(name="float_column", description="", data=np.array([], dtype=float))
     table.add_column(name="string_column", description="", data=np.array([], dtype=str))
@@ -784,7 +788,7 @@ def test_check_table_time_columns_are_not_negative_pass_empty_table():
     assert list(check_table_time_columns_are_not_negative(table=_make_empty_table_with_columns()) or []) == []
 
 
-def test_empty_table_with_columns_on_disk_produces_no_errors(tmp_path):
+def test_empty_table_with_columns_on_disk_produces_no_messages(tmp_path):
     """Regression test: a written zero-row table used to raise IndexError inside four table checks."""
     from pynwb import NWBHDF5IO
 
@@ -812,9 +816,7 @@ def test_empty_table_with_columns_on_disk_produces_no_errors(tmp_path):
     with NWBHDF5IO(path=nwbfile_path, mode="r") as io:
         messages = list(inspect_nwbfile_object(nwbfile_object=io.read(), checks=checks))
 
-    error_messages = [message for message in messages if message.importance is Importance.ERROR]
-    assert error_messages == []
-    assert any(message.check_function_name == "check_empty_table" for message in messages)
+    assert messages == []
 
 
 def test_check_meanings_table_includes_all_values_compares_bytes_as_text():
