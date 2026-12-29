@@ -817,6 +817,27 @@ def test_empty_table_with_columns_on_disk_produces_no_errors(tmp_path):
     assert any(message.check_function_name == "check_empty_table" for message in messages)
 
 
+def _make_table_with_empty_ragged_column() -> DynamicTable:
+    """A table whose rows all hold an empty list in a ragged column, so the column data has length 0."""
+    table = DynamicTable(name="test_table", description="")
+    table.add_column(name="ragged_column", description="", index=True)
+    table.add_row(ragged_column=[])
+    table.add_row(ragged_column=[])
+    return table
+
+
+def test_check_column_binary_capability_pass_empty_ragged_column():
+    assert list(check_column_binary_capability(table=_make_table_with_empty_ragged_column()) or []) == []
+
+
+def test_check_table_values_for_dict_pass_empty_ragged_column():
+    assert list(check_table_values_for_dict(table=_make_table_with_empty_ragged_column()) or []) == []
+
+
+def test_check_col_not_nan_pass_empty_ragged_column():
+    assert list(check_col_not_nan(table=_make_table_with_empty_ragged_column()) or []) == []
+
+
 def test_check_meanings_table_includes_all_values_compares_bytes_as_text():
     """Text read from a file can be bytes; it should match entries written as str."""
     meanings_table = _make_meanings_table(column_values=[b"go", b"stop"], mapped_values=["go", b"stop"])
