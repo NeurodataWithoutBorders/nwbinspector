@@ -132,7 +132,9 @@ Then, you can use the :py:meth:`~nwbinspector.inspect_dandiset` function to stre
     messages = list(inspect_dandiset(dandiset_id=dandiset_id))
 
 If there are multiple versions of the dandiset available (*e.g.*, separate 'draft' and 'published' versions) you can
-additionally specify this with the ``dandiset_version`` argument.
+additionally specify this with the ``dandiset_version`` argument. By default, the most recent published version is
+inspected, or the draft if the dandiset has never been published. Use ``dandiset_version="draft"`` to inspect the draft of
+a dandiset that has already been published.
 
 .. code-block:: python
 
