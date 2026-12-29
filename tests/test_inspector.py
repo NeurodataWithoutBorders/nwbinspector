@@ -1029,7 +1029,7 @@ class TestEmptySelection(TestCase):
 
     def setUp(self):
         self.tempdir = Path(mkdtemp())
-        self.addCleanup(rmtree, self.tempdir)
+        self.addCleanup(rmtree, self.tempdir, ignore_errors=True)
         self.nwbfile_paths = [self.tempdir / f"test_{index}.nwb" for index in range(2)]
         for nwbfile_path in self.nwbfile_paths:
             with NWBHDF5IO(path=nwbfile_path, mode="w") as io:
