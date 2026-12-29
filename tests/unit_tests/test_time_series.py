@@ -1,6 +1,10 @@
 import h5py
 import numpy as np
 import pynwb
+import pytest
+from pynwb.image import ImageSeries
+from pynwb.ophys import OnePhotonSeries, TwoPhotonSeries
+from pynwb.testing.mock.ophys import mock_ImagingPlane
 
 from nwbinspector import Importance, InspectorMessage
 from nwbinspector.checks import (
@@ -81,6 +85,17 @@ def test_check_data_orientation():
         object_name="test_time_series",
         location="/",
     )
+
+
+@pytest.mark.parametrize("series_class", [ImageSeries, OnePhotonSeries, TwoPhotonSeries])
+def test_check_data_orientation_skips_image_series(series_class):
+    """A recording with fewer frames than pixels along one side of a frame used to be reported as transposed."""
+    options = dict() if series_class is ImageSeries else dict(imaging_plane=mock_ImagingPlane())
+    image_series = series_class(
+        name="test_image_series", unit="n.a.", data=np.zeros(shape=(10, 64, 32), dtype="uint8"), rate=30.0, **options
+    )
+
+    assert check_data_orientation(time_series=image_series) is None
 
 
 def test_check_data_orientation_unbounded_maxshape(tmp_path):
