@@ -1022,3 +1022,35 @@ def test_dandi_config_in_vitro_injection_safe():
     config = load_config(filepath_or_keyword="dandi")
     messages = list(inspect_nwbfile_object(nwbfile_object=nwbfile, config=config))
     assert len(messages) != 0
+
+
+class TestEmptySelection(TestCase):
+    """A selection that leaves no checks used to fall back to running every check."""
+
+    def setUp(self):
+        self.tempdir = Path(mkdtemp())
+        self.addCleanup(rmtree, self.tempdir, ignore_errors=True)
+        self.nwbfile_paths = [self.tempdir / f"test_{index}.nwb" for index in range(2)]
+        for nwbfile_path in self.nwbfile_paths:
+            with NWBHDF5IO(path=nwbfile_path, mode="w") as io:
+                io.write(make_minimal_nwbfile())  # no subject, keywords, etc., so many checks would report it
+
+    def test_select_below_threshold(self):
+        # check_keywords is a BEST_PRACTICE_SUGGESTION
+        options = dict(select=["check_keywords"], importance_threshold="CRITICAL")
+
+        assert list(inspect_all(path=self.tempdir, progress_bar=False, **options)) == []
+        assert list(inspect_all(path=self.tempdir, progress_bar=False, n_jobs=2, **options)) == []
+        assert list(inspect_nwbfile(nwbfile_path=self.nwbfile_paths[0], **options)) == []
+        assert list(inspect_nwbfile_object(nwbfile_object=make_minimal_nwbfile(), **options)) == []
+
+    def test_empty_checks(self):
+        assert list(inspect_nwbfile(nwbfile_path=self.nwbfile_paths[0], checks=[])) == []
+        assert list(inspect_nwbfile_object(nwbfile_object=make_minimal_nwbfile(), checks=[])) == []
+
+    def test_unknown_name_is_raised(self):
+        """The error has to reach the caller instead of being reported as an unreadable file."""
+        with self.assertRaisesRegex(ValueError, "Unknown check name"):
+            list(inspect_all(path=self.tempdir, select=["check_typo"], progress_bar=False))
+        with self.assertRaisesRegex(ValueError, "Unknown check name"):
+            list(inspect_nwbfile(nwbfile_path=self.nwbfile_paths[0], select=["check_typo"]))
