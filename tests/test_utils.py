@@ -189,6 +189,17 @@ def test_get_nwbfiles_from_path_zarr_directory_is_treated_as_single_file(tmp_pat
     assert result == [zarr_dir]
 
 
+@pytest.mark.parametrize("metadata_file_name", ["zarr.json", ".zgroup", ".zmetadata"])
+@pytest.mark.parametrize("store_name", ["sample.nwb", "sample.zarr"])
+def test_get_nwbfiles_from_path_zarr_store_with_other_name(tmp_path, store_name, metadata_file_name):
+    """A Zarr store without the .nwb.zarr suffix used to be searched for NWB files, which found none."""
+    zarr_dir = tmp_path / store_name
+    zarr_dir.mkdir()
+    (zarr_dir / metadata_file_name).write_text("{}")
+
+    assert get_nwbfiles_from_path(zarr_dir) == [zarr_dir]
+
+
 def test_get_nwbfiles_from_path_recurses_non_zarr_directories(tmp_path):
     """A directory whose name does not end with .nwb.zarr is recursed into for *.nwb* files."""
     (tmp_path / "a.nwb").touch()

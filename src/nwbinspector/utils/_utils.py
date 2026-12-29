@@ -266,15 +266,20 @@ def strtobool(val: str) -> bool:
         raise ValueError(f"Invalid truth value {val!r}")
 
 
+def _is_zarr_store(path: Path) -> bool:
+    """Determine if a directory is a Zarr store, from the metadata files that Zarr v2 and v3 write at the root."""
+    return any((path / file_name).is_file() for file_name in ("zarr.json", ".zgroup", ".zmetadata"))
+
+
 def get_nwbfiles_from_path(path: PathType) -> list[Path]:
     """
     Given a path, return a list of NWB files.
 
-    A directory whose name ends with ``.nwb.zarr`` is treated as a single NWB file (a Zarr store),
+    A directory that is a Zarr store, or whose name ends with ``.nwb.zarr``, is treated as a single NWB file,
     not as a folder to recurse into. Other directories are recursed for ``*.nwb*`` paths.
     """
     in_path = Path(path)
-    if in_path.is_dir() and in_path.name.endswith(".nwb.zarr"):
+    if in_path.is_dir() and (in_path.name.endswith(".nwb.zarr") or _is_zarr_store(path=in_path)):
         nwbfiles = [in_path]
     elif in_path.is_dir():
         nwbfiles = list(in_path.rglob("*.nwb*"))
