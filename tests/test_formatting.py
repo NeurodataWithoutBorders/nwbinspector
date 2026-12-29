@@ -68,6 +68,14 @@ class TestMessageFormatterSummary(TestCase):
         self.assertIn("Scanned 4 file(s).", formatted_messages)
         self.assertIn("Found 3 issues across 2 file(s):", formatted_messages)
 
+    def test_format_messages_config(self):
+        """Test that the summary names the config that was used, and has no such line when none was."""
+        with_config = MessageFormatter(messages=[], levels=["file_path", "importance"], config="dandi")
+        without_config = MessageFormatter(messages=[], levels=["file_path", "importance"])
+
+        self.assertIn("Config: dandi", with_config.format_messages())
+        self.assertFalse(any(line.startswith("Config:") for line in without_config.format_messages()))
+
 
 def test_save_report_existing_file_message_names_overwrite_flag(tmp_path):
     """The message used to point at a '-o' flag that the CLI does not have."""

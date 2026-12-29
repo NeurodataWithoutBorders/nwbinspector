@@ -82,10 +82,12 @@ class MessageFormatter:
         detailed: bool = False,
         formatter_options: Optional[FormatterOptions] = None,
         nfiles_detected: Optional[int] = None,
+        config: Optional[str] = None,
     ) -> None:
         self.nmessages = len(messages)
         self.nfiles_with_issues = len(set(message.file_path for message in messages))  # type: ignore
         self.nfiles_detected = nfiles_detected
+        self.config = config
         self.message_count_by_importance = self._count_messages_by_importance(messages=messages)
         self.initial_organized_messages = organize_messages(messages=messages, levels=levels, reverse=reverse)
         self.detailed = detailed
@@ -207,9 +209,11 @@ class MessageFormatter:
                 f"Timestamp: {report_header['Timestamp']}",
                 f"Platform: {report_header['Platform']}",
                 f"NWBInspector version: {report_header['NWBInspector_version']}",
-                "",
             ]
         )
+        if self.config is not None:
+            self.formatted_messages.append(f"Config: {self.config}")
+        self.formatted_messages.append("")
 
         if self.nfiles_detected is not None:
             self.formatted_messages.append(f"Scanned {self.nfiles_detected} file(s).")
@@ -232,12 +236,18 @@ def format_messages(
     reverse: Optional[list[bool]] = None,
     detailed: bool = False,
     nfiles_detected: Optional[int] = None,
+    config: Optional[str] = None,
 ) -> list[str]:
     """Print InspectorMessages in order specified by the organization structure."""
     levels = levels or ["file_path", "importance"]
 
     message_formatter = MessageFormatter(
-        messages=messages, levels=levels, reverse=reverse, detailed=detailed, nfiles_detected=nfiles_detected
+        messages=messages,
+        levels=levels,
+        reverse=reverse,
+        detailed=detailed,
+        nfiles_detected=nfiles_detected,
+        config=config,
     )
     formatted_messages = message_formatter.format_messages()
 
