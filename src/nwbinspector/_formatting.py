@@ -213,7 +213,9 @@ class MessageFormatter:
 
         if self.nfiles_detected is not None:
             self.formatted_messages.append(f"Scanned {self.nfiles_detected} file(s).")
-        if self.nmessages == 0:
+        if self.nfiles_detected == 0:
+            self.formatted_messages.append("No NWB files were found, so nothing was inspected!")
+        elif self.nmessages == 0:
             self.formatted_messages.append("No issues found!")
         else:
             self.formatted_messages.append(f"Found {self.nmessages} issues across {self.nfiles_with_issues} file(s):")

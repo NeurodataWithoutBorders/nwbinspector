@@ -24,6 +24,14 @@ class TestMessageFormatterSummary(TestCase):
         self.assertIn("Scanned 5 file(s).", formatted_messages)
         self.assertIn("No issues found!", formatted_messages)
 
+    def test_format_messages_no_files(self):
+        """A path without any NWB files used to be reported as having no issues."""
+        formatter = MessageFormatter(messages=[], levels=["file_path", "importance"], nfiles_detected=0)
+        formatted_messages = formatter.format_messages()
+        self.assertIn("Scanned 0 file(s).", formatted_messages)
+        self.assertIn("No NWB files were found, so nothing was inspected!", formatted_messages)
+        self.assertNotIn("No issues found!", formatted_messages)
+
     def test_format_messages_with_issues(self):
         """Test that the correct summary is generated when issues are found."""
         messages = [

@@ -903,6 +903,23 @@ class TestDANDIConfigZarr(TestDANDIConfigHDF5):
     skip_validate = True
 
 
+@skipUnless(HAS_HDMF_ZARR, "hdmf-zarr is not installed")
+class TestZarrStoreWithNWBExtension(TestCase):
+    def test_inspect_all_on_zarr_store_named_nwb(self):
+        """The .nwb extension is valid for a Zarr store, but no file used to be found when given its path."""
+        tempdir = Path(mkdtemp())
+        self.addCleanup(rmtree, tempdir)
+        nwbfile_path = tempdir / "test.nwb"
+        with NWBZarrIO(path=str(nwbfile_path), mode="w") as io:
+            io.write(make_minimal_nwbfile())
+
+        messages = list(
+            inspect_all(path=nwbfile_path, select=["check_subject_exists"], skip_validate=True, progress_bar=False)
+        )
+
+        assert [message.check_function_name for message in messages] == ["check_subject_exists"]
+
+
 class TestCheckUniqueIdentifiersPassHDF5(TestInspectorOnBackend):
     BackendIOClass = NWBHDF5IO
     skip_validate = True
