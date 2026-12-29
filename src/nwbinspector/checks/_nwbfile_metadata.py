@@ -231,6 +231,22 @@ def check_subject_age(subject: Subject) -> Optional[InspectorMessage]:
     )
 
 
+def _get_duration_in_days(duration_string: str) -> float:
+    """
+    Convert an ISO 8601 duration to days, using the average length of a year (365.25 days) and of a month (1/12 year).
+
+    Resolving years and months against a calendar date is not possible for fractional values such as 'P1.5Y', and would
+    make the comparison of two durations depend on that date.
+    """
+    seconds_per_day = 24 * 60 * 60
+    duration = parse_duration(duration_string)
+    if not isinstance(duration, Duration):
+        return duration.total_seconds() / seconds_per_day
+
+    days_in_years_and_months = (float(duration.years) + float(duration.months) / 12) * 365.25
+    return days_in_years_and_months + duration.tdelta.total_seconds() / seconds_per_day
+
+
 @register_check(importance=Importance.BEST_PRACTICE_SUGGESTION, neurodata_type=Subject)
 def check_subject_proper_age_range(subject: Subject) -> Optional[InspectorMessage]:
     """
@@ -245,14 +261,8 @@ def check_subject_proper_age_range(subject: Subject) -> Optional[InspectorMessag
         if re.fullmatch(pattern=duration_regex, string=subject_lower_age_bound) and re.fullmatch(
             pattern=duration_regex, string=subject_upper_age_bound
         ):
-            lower = parse_duration(subject_lower_age_bound)
-            if isinstance(lower, Duration):
-                lower = lower.totimedelta(end=datetime.now())
-
-            upper = parse_duration(subject_upper_age_bound)
-            if isinstance(upper, Duration):
-                upper = upper.totimedelta(end=datetime.now())
-
+            lower = _get_duration_in_days(subject_lower_age_bound)
+            upper = _get_duration_in_days(subject_upper_age_bound)
             if lower >= upper:
                 return InspectorMessage(
                     message=(
