@@ -1,11 +1,12 @@
 import pathlib
+import traceback
 from typing import Iterable, Literal, Union
 from warnings import filterwarnings
 
 import h5py
 import pynwb
 
-from ._configuration import load_config, validate_config
+from ._configuration import configure_checks, load_config, validate_config
 from ._nwb_inspection import inspect_nwbfile_object
 from ._types import Importance, InspectorMessage
 from .tools import get_nwb_assets_from_dandiset
@@ -26,6 +27,9 @@ def inspect_dandiset(
 ) -> Iterable[Union[InspectorMessage, None]]:
     """
     Inspect a Dandiset for common issues.
+
+    An asset that cannot be inspected is reported as a message of importance ERROR, and the inspection continues with
+    the next asset.
 
     Parameters
     ----------
@@ -65,7 +69,18 @@ def inspect_dandiset(
     client: dandi.dandiapi.DandiAPIClient
         The client object can be passed to avoid re-instantiation over an iteration.
     """
+    import remfile  # noqa: F401  # a missing dependency should be raised once, not reported for every asset
+
     config = config or "dandi"
+    if isinstance(config, (str, pathlib.Path)):
+        config = load_config(filepath_or_keyword=config)
+    importance_threshold = (
+        Importance[importance_threshold] if isinstance(importance_threshold, str) else importance_threshold
+    )
+    # Raise on invalid arguments here, so that they are not reported as a problem with every asset
+    configure_checks(
+        checks=checks, config=config, ignore=ignore, select=select, importance_threshold=importance_threshold
+    )
 
     nwb_assets = get_nwb_assets_from_dandiset(dandiset_id=dandiset_id, dandiset_version=dandiset_version, client=client)
 
@@ -78,19 +93,43 @@ def inspect_dandiset(
         )
 
     for asset in nwb_assets_iterator:
-        asset_url = asset.get_content_url(follow_redirects=1, strip_query=True)
+        if asset.path.endswith(".zarr"):
+            yield InspectorMessage(
+                message=(
+                    "This asset was not inspected, because streaming is only supported for HDF5 files. "
+                    "Download the asset and inspect the local copy instead."
+                ),
+                importance=Importance.ERROR,
+                check_function_name="Streaming of Zarr assets is not supported.",
+                file_path=asset.path,
+            )
+            continue
 
-        for message in inspect_url(
-            url=asset_url,
-            config=config,
-            checks=checks,
-            ignore=ignore,
-            select=select,
-            importance_threshold=importance_threshold,
-            skip_validate=skip_validate,
-        ):
-            message.file_path = asset.path  # type: ignore
-            yield message
+        try:
+            asset_url = asset.get_content_url(follow_redirects=1, strip_query=True)
+
+            for message in inspect_url(
+                url=asset_url,
+                config=config,
+                checks=checks,
+                ignore=ignore,
+                select=select,
+                importance_threshold=importance_threshold,
+                skip_validate=skip_validate,
+            ):
+                message.file_path = asset.path  # type: ignore
+                yield message
+        except Exception as exception:
+            exception_name = f"{type(exception).__module__}.{type(exception).__name__}"
+            yield InspectorMessage(
+                message=traceback.format_exc(),
+                importance=Importance.ERROR,
+                check_function_name=(
+                    f"While streaming the asset, an error occurred: {exception_name}. "
+                    "This asset was not fully inspected. See the traceback message for more details."
+                ),
+                file_path=asset.path,
+            )
 
 
 def inspect_dandi_file_path(
