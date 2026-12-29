@@ -3,6 +3,7 @@ import tempfile
 from datetime import datetime, timezone
 from uuid import uuid4
 
+import h5py
 import pytest
 from pynwb import NWBHDF5IO, NWBFile, ProcessingModule
 from pynwb.file import Subject
@@ -887,6 +888,17 @@ def test_check_file_extension_fail():
             result = check_file_extension(read_nwbfile)
             msg = f"The file extension '{ext}' does not follow the recommended naming convention."
             assert msg in result.message
+
+
+def test_check_file_extension_skips_streamed_nwbfile(tmp_path):
+    """The source of a streamed NWBFile is the repr of a file-like object, which has no file extension."""
+    nwbfile_path = tmp_path / "test.nwb"
+    with NWBHDF5IO(path=nwbfile_path, mode="w") as io:
+        io.write(make_minimal_nwbfile())
+
+    with open(nwbfile_path, mode="rb") as stream, h5py.File(stream, mode="r") as file:
+        with NWBHDF5IO(file=file, mode="r") as io:
+            assert check_file_extension(io.read()) is None
 
 
 def test_check_subject_weight_pass():
