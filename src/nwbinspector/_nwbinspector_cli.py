@@ -36,7 +36,10 @@ from .utils import get_nwbfiles_from_path, strtobool
 )
 @click.option(
     "--version-id",
-    help="The version ID of the Dandiset to inspect. Defaults to 'draft' if '--stream' is specified.",
+    help=(
+        "The version ID of the Dandiset to inspect. Defaults to the most recent published version, or to the draft if "
+        "the Dandiset has never been published. Use '--version-id draft' to inspect the draft of a published Dandiset."
+    ),
     type=str,
     required=False,
     default=None,
