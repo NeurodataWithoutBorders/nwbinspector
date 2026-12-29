@@ -2,7 +2,9 @@
 
 from unittest import TestCase
 
-from nwbinspector import Importance, InspectorMessage
+import pytest
+
+from nwbinspector import Importance, InspectorMessage, format_messages
 from nwbinspector._formatting import MessageFormatter
 
 
@@ -96,6 +98,28 @@ def test_cli_existing_json_file_message_names_overwrite_flag(tmp_path):
     assert isinstance(result.exception, FileExistsError)
     assert "--overwrite" in str(result.exception)
     assert "-o'" not in str(result.exception)
+
+
+@pytest.mark.parametrize(
+    "file_paths, expected",
+    [
+        (["a.nwb"], "a.nwb: "),
+        (["a.nwb", "b.nwb"], "a.nwb and 1 other file: "),
+        (["a.nwb", "b.nwb", "c.nwb"], "a.nwb and 2 other files: "),
+        (["a.nwb", "a.nwb", "a.nwb"], "a.nwb (3 occurrences): "),
+        (["a.nwb", "a.nwb", "b.nwb"], "a.nwb and 1 other file (3 occurrences): "),
+    ],
+)
+def test_aggregated_messages_count_distinct_files(file_paths, expected):
+    """Identical messages from one file used to be counted as other files."""
+    messages = [
+        InspectorMessage(message="test", check_function_name="check_test", file_path=file_path)
+        for file_path in file_paths
+    ]
+
+    formatted_messages = format_messages(messages=messages, levels=["importance", "file_path"])
+
+    assert [line for line in formatted_messages if f"  {expected}" in line], formatted_messages
 
 
 def test_cli_existing_report_file_message_names_overwrite_flag(tmp_path):
