@@ -179,9 +179,13 @@ class MessageFormatter:
                     message = same_messages[0]
                     increment = self._get_message_increment(level_counter=this_level_counter)
                     message_header = self._get_message_header(message=message)
-                    num_same = len(same_messages)
-                    file_or_files = "s" if num_same > 2 else ""
-                    additional_file_str = f" and {num_same-1} other file{file_or_files}" if num_same > 1 else ""
+                    num_messages = len(same_messages)
+                    num_files = len(set(same_message.file_path for same_message in same_messages))
+                    file_or_files = "s" if num_files > 2 else ""
+                    additional_file_str = f" and {num_files - 1} other file{file_or_files}" if num_files > 1 else ""
+                    # A check can return the same message several times for one file
+                    if num_messages > num_files:
+                        additional_file_str += f" ({num_messages} occurrences)"
                     self.formatted_messages.append(
                         f"{increment}{message.file_path}{additional_file_str}: " f"{message_header.rstrip(' - ')}"
                     )
