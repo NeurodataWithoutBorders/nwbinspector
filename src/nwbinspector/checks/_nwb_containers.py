@@ -8,6 +8,7 @@ from pynwb import NWBContainer
 
 from .._registration import Importance, InspectorMessage, Severity, register_check
 from ..utils import is_module_installed
+from ..utils._utils import _is_hdf5_dataset_compressed
 
 _HAS_HDMF_ZARR = is_module_installed("hdmf_zarr")
 if _HAS_HDMF_ZARR:
@@ -45,14 +46,13 @@ def check_large_dataset_compression(
         if not isinstance(field, _DATASET_TYPES):
             continue
 
-        compression_indicator = None
         if isinstance(field, h5py.Dataset):
-            compression_indicator = field.compression
-        elif _HAS_HDMF_ZARR and isinstance(field, zarr.Array):
-            compression_indicator = _get_zarr_compression_indicator(field)
+            is_compressed = _is_hdf5_dataset_compressed(dataset=field)
+        else:  # zarr.Array
+            is_compressed = _get_zarr_compression_indicator(field) is not None
 
         field_size_bytes = field.size * field.dtype.itemsize
-        if compression_indicator is None and field_size_bytes > gb_lower_bound * 1e9:
+        if not is_compressed and field_size_bytes > gb_lower_bound * 1e9:
             return InspectorMessage(
                 severity=Severity.HIGH,
                 message=f"{os.path.split(field.name)[1]} is a large uncompressed dataset! Please enable compression.",
@@ -80,16 +80,12 @@ def check_small_dataset_compression(
         if not isinstance(field, _DATASET_TYPES):
             continue
 
-        compression_indicator = None
         if isinstance(field, h5py.Dataset):
-            compression_indicator = field.compression
-        elif _HAS_HDMF_ZARR and isinstance(field, zarr.Array):
-            compression_indicator = _get_zarr_compression_indicator(field)
+            is_compressed = _is_hdf5_dataset_compressed(dataset=field)
+        else:  # zarr.Array
+            is_compressed = _get_zarr_compression_indicator(field) is not None
 
-        if (
-            compression_indicator is None
-            and mb_lower_bound * 1e6 < field.size * field.dtype.itemsize < gb_upper_bound * 1e9
-        ):
+        if not is_compressed and mb_lower_bound * 1e6 < field.size * field.dtype.itemsize < gb_upper_bound * 1e9:
             if field.size * field.dtype.itemsize > gb_severity_threshold * 1e9:
                 severity = Severity.HIGH
             else:
@@ -124,7 +120,7 @@ def check_single_chunk_dataset(nwb_container: NWBContainer, mb_lower_bound: floa
     for field in getattr(nwb_container, "fields", dict()).values():
         if not isinstance(field, h5py.Dataset):
             continue
-        if field.chunks is None or field.compression is not None or field.size == 0:
+        if field.chunks is None or _is_hdf5_dataset_compressed(dataset=field) or field.size == 0:
             continue
         if any(chunk < size for chunk, size in zip(field.chunks, field.shape)):
             continue

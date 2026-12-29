@@ -56,6 +56,23 @@ def cache_data_selection(data: Union[h5py.Dataset, ArrayLike], selection: Union[
     return _cache_data_retrieval_command(data=data, reduced_selection=reduced_selection)
 
 
+# These filters of HDF5 rearrange or verify the bytes of a chunk without making it smaller
+_NON_COMPRESSION_FILTERS = (h5py.h5z.FILTER_SHUFFLE, h5py.h5z.FILTER_FLETCHER32)
+
+
+def _is_hdf5_dataset_compressed(dataset: h5py.Dataset) -> bool:
+    """
+    Determine if an HDF5 dataset has a compression filter, including the filters that are provided by plugins.
+
+    ``h5py.Dataset.compression`` is not used, because before h5py 3.16 it is None for every plugin filter, such as Zstd
+    and Blosc. The filters are read from the metadata of the dataset, so the plugin does not have to be installed.
+    """
+    creation_properties = dataset.id.get_create_plist()
+    filter_ids = [creation_properties.get_filter(index)[0] for index in range(creation_properties.get_nfilters())]
+
+    return any(filter_id not in _NON_COMPRESSION_FILTERS for filter_id in filter_ids)
+
+
 def format_byte_size(byte_size: int, units: str = "SI") -> str:
     """
     Format a number representing a total number of bytes into a convenient unit.
