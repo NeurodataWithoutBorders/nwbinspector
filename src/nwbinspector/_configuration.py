@@ -1,7 +1,8 @@
 """Primary functions for inspecting NWBFiles."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
+from difflib import get_close_matches
 from pathlib import Path
 from types import FunctionType
 from typing import Optional, Union
@@ -66,6 +67,24 @@ def load_config(filepath_or_keyword: Union[str, Path]) -> dict:
     return config
 
 
+def _validate_check_names(names: Iterable[str], checks: list, source: str) -> None:
+    """Raise a ValueError if any of the names does not belong to a registered check or to one of the given checks."""
+    known_names = {check.__name__ for check in [*available_checks, *checks]}
+    unknown_names = [name for name in names if name not in known_names]
+    if not unknown_names:
+        return None
+
+    descriptions = []
+    for name in unknown_names:
+        # The shared 'check_' prefix makes unrelated names look similar, so require more than the default cutoff of 0.6
+        close_matches = get_close_matches(word=name, possibilities=sorted(known_names), n=1, cutoff=0.8)
+        descriptions.append(f"'{name}'" + (f" (did you mean '{close_matches[0]}'?)" if close_matches else ""))
+    raise ValueError(
+        f"Unknown check name(s) in {source}: {', '.join(descriptions)}. If a check comes from another module, import "
+        "that module first (the '--modules' flag on the command line)."
+    )
+
+
 def configure_checks(
     checks: Optional[list] = None,
     config: Optional[dict] = None,
@@ -88,6 +107,7 @@ def configure_checks(
         Names of functions to skip.
     select: list, optional
         If loading all registered checks, this can be shorthand for selecting only a handful of them.
+        An empty list selects no checks.
     importance_threshold : string, optional
         Ignores all tests with an post-configuration assigned importance below this threshold.
         Importance has three levels:
@@ -100,11 +120,41 @@ def configure_checks(
                 - improvable data representation
 
         The default is the lowest level, BEST_PRACTICE_SUGGESTION.
+
+    Raises
+    ------
+    ValueError
+        If 'ignore', 'select', or the config names a check that does not exist.
     """
-    checks = checks or available_checks
+    checks = available_checks if checks is None else checks
 
     if ignore is not None and select is not None:
         raise ValueError("Options 'ignore' and 'select' cannot both be used.")
+    _validate_check_names(names=ignore or [], checks=checks, source="'ignore'")
+    _validate_check_names(names=select or [], checks=checks, source="'select'")
+    if config is not None:
+        validate_config(config=config)
+        config_names = [name for names in config.values() for name in names]
+        _validate_check_names(names=config_names, checks=checks, source="the config")
+
+    return _apply_configuration(
+        checks=checks, config=config, ignore=ignore, select=select, importance_threshold=importance_threshold
+    )
+
+
+def _apply_configuration(
+    checks: list,
+    config: Optional[dict],
+    ignore: Optional[list[str]],
+    select: Optional[list[str]],
+    importance_threshold: Importance,
+) -> list:
+    """
+    Filter the checks as described in `configure_checks`, without requiring every name to exist.
+
+    The workers of a parallel `inspect_all` call this directly. The names were already validated in the parent process,
+    and a check registered in a script or notebook may be missing from the registry of a worker.
+    """
     if importance_threshold not in Importance:
         raise ValueError(
             f"Indicated importance_threshold ({importance_threshold}) is not a valid importance level! Please choose "
@@ -113,7 +163,6 @@ def configure_checks(
 
     checks_out: list = []
     if config is not None:
-        validate_config(config=config)
         ignore = list(ignore) if ignore is not None else []  # copy, so SKIP entries never leak into the caller's list
         for check in checks:
             mapped_check = copy_check(check=check)
@@ -132,7 +181,7 @@ def configure_checks(
             checks_out.append(mapped_check)
     else:
         checks_out = checks
-    if select:
+    if select is not None:
         checks_out = [x for x in checks_out if x.__name__ in select]
     elif ignore:
         checks_out = [x for x in checks_out if x.__name__ not in ignore]

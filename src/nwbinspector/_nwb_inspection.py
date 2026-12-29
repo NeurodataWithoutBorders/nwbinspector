@@ -13,7 +13,7 @@ from natsort import natsorted
 from packaging import version
 from tqdm import tqdm
 
-from ._configuration import configure_checks
+from ._configuration import _apply_configuration, configure_checks
 from ._registration import Importance, InspectorMessage, available_checks
 from .tools._read_nwbfile import (
     _MissingHdmfZarrError,
@@ -193,7 +193,13 @@ def _pickle_inspect_nwb(
     for module in modules or []:
         importlib.import_module(module)
 
-    checks = configure_checks(config=config, select=check_names, importance_threshold=importance_threshold)
+    checks = _apply_configuration(
+        checks=available_checks,
+        config=config,
+        ignore=None,
+        select=check_names,
+        importance_threshold=importance_threshold,
+    )
 
     return list(inspect_nwbfile(nwbfile_path=nwbfile_path, checks=checks, skip_validate=skip_validate))
 
@@ -242,7 +248,14 @@ def inspect_nwbfile(
 
         The default is the lowest level, BEST_PRACTICE_SUGGESTION.
     """
-    checks = checks or available_checks
+    importance_threshold = (
+        Importance[importance_threshold] if isinstance(importance_threshold, str) else importance_threshold
+    )
+    # Configure outside of the `try` below, so that a mistake in the arguments is raised to the caller instead of being
+    # reported as a file that could not be read
+    checks = configure_checks(
+        checks=checks, config=config, ignore=ignore, select=select, importance_threshold=importance_threshold
+    )
 
     nwbfile_path = str(nwbfile_path)
     filterwarnings(action="ignore", message="No cached namespaces found in .*")
@@ -268,14 +281,7 @@ def inspect_nwbfile(
                     file_path=nwbfile_path,
                 )
 
-        for inspector_message in inspect_nwbfile_object(
-            nwbfile_object=in_memory_nwbfile,
-            checks=checks,
-            config=config,
-            ignore=ignore,
-            select=select,
-            importance_threshold=importance_threshold,
-        ):
+        for inspector_message in inspect_nwbfile_object(nwbfile_object=in_memory_nwbfile, checks=checks):
             inspector_message.file_path = nwbfile_path  # type: ignore
             yield inspector_message
     except _MissingHdmfZarrError:
@@ -309,7 +315,7 @@ def _intercept_in_vitro_protein(nwbfile_object: pynwb.NWBFile, checks: Optional[
     This is a temporary method for allowing upload of certain in vitro data to DANDI and
     is expected to be replaced in future versions.
     """
-    checks = checks or available_checks
+    checks = available_checks if checks is None else checks
 
     subject_related_check_names = [
         "check_subject_exists",
@@ -376,7 +382,7 @@ def inspect_nwbfile_object(
 
         The default is the lowest level, BEST_PRACTICE_SUGGESTION.
     """
-    checks = checks or available_checks
+    checks = available_checks if checks is None else checks
     importance_threshold = (
         Importance[importance_threshold] if isinstance(importance_threshold, str) else importance_threshold
     )

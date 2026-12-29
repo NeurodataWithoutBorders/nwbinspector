@@ -132,3 +132,26 @@ class TestCheckConfiguration(TestCase):
                 assert (
                     check_name in default_check_registry
                 ), f"Check name {check_name} was not found in the default registry!"
+
+    def test_configure_checks_empty_list_stays_empty(self):
+        """An empty list of checks used to be replaced by the entire registry."""
+        assert configure_checks(checks=[]) == []
+        assert configure_checks(checks=self.checks, select=[]) == []
+
+    def test_configure_checks_unknown_select(self):
+        with self.assertRaisesRegex(
+            ValueError, "'select': 'check_data_orientaton'.*did you mean 'check_data_orientation'"
+        ):
+            configure_checks(checks=self.checks, select=["check_data_orientaton"])
+
+    def test_configure_checks_unknown_ignore(self):
+        with self.assertRaisesRegex(ValueError, "Unknown check name.*'ignore': 'xyz'"):
+            configure_checks(checks=self.checks, ignore=["xyz"])
+
+    def test_configure_checks_unknown_config_name(self):
+        with self.assertRaisesRegex(ValueError, "Unknown check name.*the config: 'xyz'"):
+            configure_checks(checks=self.checks, config=dict(SKIP=["xyz"]))
+
+    def test_configure_checks_select_of_registered_check_outside_of_checks(self):
+        """A registered name that is not among the given checks is a valid name that selects nothing."""
+        assert configure_checks(checks=self.checks, select=["check_subject_exists"]) == []
