@@ -21,7 +21,11 @@ Check function: :py:meth:`~nwbinspector.checks._tables.check_table_values_for_di
 Empty Tables
 ~~~~~~~~~~~~
 
-An empty :ref:`hdmf-schema:sec-dynamictable` is one that does not have any rows. When adding tables to an NWB file, do not write empty tables.
+An empty :ref:`hdmf-schema:sec-dynamictable` is one that has neither rows nor columns. When adding tables to an NWB file, do not write empty tables.
+
+A table that has columns but no rows is fine. It records that something could have occurred but did not, such as an acquisition channel that was enabled but never produced an event.
+
+Check function: :py:meth:`~nwbinspector.checks._tables.check_empty_table`
 
 
 
