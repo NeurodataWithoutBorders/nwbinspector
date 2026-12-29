@@ -178,7 +178,7 @@ def check_column_binary_capability(
     for column in table.columns:
         if column.name in pre_defined_column_names:
             continue  # The column name and data type cannot be changed by the user
-        if hasattr(column, "data") and not isinstance(column, VectorIndex):
+        if hasattr(column, "data") and not isinstance(column, VectorIndex) and len(column.data) > 0:
             if np.asarray(column.data[0]).itemsize == 1:
                 continue  # already boolean, int8, or uint8
             try:
@@ -259,7 +259,12 @@ def check_table_values_for_dict(
         return None  # an empty table is reported by check_empty_table
 
     for column in table.columns:
-        if not hasattr(column, "data") or isinstance(column, VectorIndex) or not isinstance(column.data[0], str):
+        if (
+            not hasattr(column, "data")
+            or isinstance(column, VectorIndex)
+            or len(column.data) == 0
+            or not isinstance(column.data[0], str)
+        ):
             continue
         for string in cache_data_selection(data=column.data, selection=slice(nelems)):
             if is_dict_in_string(string=string):
@@ -284,6 +289,7 @@ def check_col_not_nan(table: DynamicTable, nelems: Optional[int] = NELEMS) -> Op
         if (
             not hasattr(column, "data")
             or isinstance(column, VectorIndex)
+            or len(column.data) == 0
             or not np.issubdtype(np.array(column[0]).dtype, np.floating)
         ):
             continue
