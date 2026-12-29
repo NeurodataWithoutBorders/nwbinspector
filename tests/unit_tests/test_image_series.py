@@ -6,6 +6,7 @@ from shutil import rmtree
 from tempfile import mkdtemp
 
 import av
+import h5py
 import numpy as np
 from pynwb import NWBHDF5IO, H5DataIO
 from pynwb.device import Device, DeviceModel
@@ -526,3 +527,60 @@ def test_check_image_series_external_file_format_checked_pass_without_external_v
     monkeypatch.setitem(sys.modules, "av", None)
 
     assert check_image_series_external_file_format_checked(nwbfile=make_minimal_nwbfile()) is None
+
+
+def _write_nwbfile_with_external_file(nwbfile_path, external_file):
+    nwbfile = make_minimal_nwbfile()
+    image_series = ImageSeries(
+        name="TestImageSeries",
+        external_file=[external_file],
+        starting_frame=[0],
+        format="external",
+        timestamps=[0.0, 1.0],
+        unit="n.a.",
+    )
+    nwbfile.add_acquisition(image_series)
+    with NWBHDF5IO(path=nwbfile_path, mode="w") as io:
+        io.write(nwbfile)
+
+
+def test_external_file_checks_skip_streamed_nwbfile(tmp_path):
+    """The source of a streamed NWBFile is the repr of a file-like object, so its neighbors cannot be looked up."""
+    nwbfile_path = tmp_path / "test.nwb"
+    _write_nwbfile_with_external_file(nwbfile_path=nwbfile_path, external_file="video.mp4")
+
+    with open(nwbfile_path, mode="rb") as stream, h5py.File(stream, mode="r") as file:
+        with NWBHDF5IO(file=file, mode="r") as io:
+            image_series = io.read().acquisition["TestImageSeries"]
+            assert check_image_series_external_file_valid(image_series=image_series) is None
+            assert check_image_series_external_file_format(image_series=image_series) is None
+
+    # the same file is still reported when it is read from disk
+    with NWBHDF5IO(path=nwbfile_path, mode="r") as io:
+        image_series = io.read().acquisition["TestImageSeries"]
+        assert len(check_image_series_external_file_valid(image_series=image_series)) == 1
+
+
+def test_check_image_series_external_file_valid_skips_urls(tmp_path):
+    nwbfile_path = tmp_path / "test.nwb"
+    _write_nwbfile_with_external_file(nwbfile_path=nwbfile_path, external_file="https://example.com/video.mp4")
+
+    with NWBHDF5IO(path=nwbfile_path, mode="r") as io:
+        image_series = io.read().acquisition["TestImageSeries"]
+        assert check_image_series_external_file_valid(image_series=image_series) is None
+
+
+def test_check_image_series_external_file_format_in_memory():
+    """This used to raise a TypeError, since an NWBFile that has not been written has no container source."""
+    nwbfile = make_minimal_nwbfile()
+    image_series = ImageSeries(
+        name="TestImageSeries",
+        external_file=["video.mp4"],
+        starting_frame=[0],
+        format="external",
+        timestamps=[0.0, 1.0],
+        unit="n.a.",
+    )
+    nwbfile.add_acquisition(image_series)
+
+    assert check_image_series_external_file_format(image_series=image_series) is None

@@ -2,7 +2,6 @@
 
 import re
 from datetime import datetime
-from pathlib import Path
 from typing import Iterable, Optional
 
 from isodate import Duration, parse_duration
@@ -10,7 +9,7 @@ from pynwb import NWBHDF5IO, NWBFile, ProcessingModule
 from pynwb.file import Subject
 
 from .._registration import Importance, InspectorMessage, register_check
-from ..tools import get_nwbfile_path_from_internal_object
+from ..tools._nwb import _get_local_nwbfile_path
 from ..utils import is_module_installed
 
 _HAS_HDMF_ZARR = is_module_installed("hdmf_zarr")
@@ -459,11 +458,11 @@ def check_file_extension(nwbfile: NWBFile) -> Optional[InspectorMessage]:
 
     Best Practice: :ref:`best_practice_file_extension`
     """
-    file_path = get_nwbfile_path_from_internal_object(nwbfile)
+    file_path = _get_local_nwbfile_path(neurodata_object=nwbfile)
 
-    # Only perform the check if we can determine the file path
+    # Only perform the check if we can determine the file path, which is not the case for in-memory or streamed files
     if file_path is not None:
-        file_extension = "".join(Path(file_path).suffixes)  # Concatenate all suffixes for multi-part extensions
+        file_extension = "".join(file_path.suffixes)  # Concatenate all suffixes for multi-part extensions
         all_valid_extensions = [".nwb", ".nwb.h5", ".nwb.zarr"]
 
         read_io = nwbfile.get_read_io()
