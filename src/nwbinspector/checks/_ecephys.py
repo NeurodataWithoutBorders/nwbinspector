@@ -220,20 +220,16 @@ def check_electrical_series_reference_electrodes_table(
 @register_check(importance=Importance.BEST_PRACTICE_VIOLATION, neurodata_type=Units)
 def check_spike_times_not_in_unobserved_interval(units_table: Units, nunits: int = 4) -> Optional[InspectorMessage]:
     """Check if a Units table has spike times that occur outside of observed intervals."""
-    if not units_table.obs_intervals:
+    if "spike_times" not in units_table or not units_table.obs_intervals:
         return None
     for unit_spike_times, unit_obs_intervals in zip(
         units_table["spike_times"][:nunits], units_table["obs_intervals"][:nunits]
     ):
         spike_times_array = np.array(unit_spike_times)
-        if not all(
-            sum(
-                [
-                    np.logical_and(start <= spike_times_array, spike_times_array <= stop)
-                    for start, stop in unit_obs_intervals
-                ]
-            )
-        ):
+        is_observed = np.zeros(shape=spike_times_array.shape, dtype=bool)
+        for start, stop in unit_obs_intervals:
+            is_observed |= np.logical_and(start <= spike_times_array, spike_times_array <= stop)
+        if not np.all(is_observed):
             return InspectorMessage(
                 message=(
                     "This Units table contains spike times that occur during periods of time not labeled as being "
@@ -398,7 +394,7 @@ def check_units_table_duration(
     # This is small - just one integer per unit
     idxs = np.asarray(units_table["spike_times"].data[:])
 
-    if len(idxs) == 0:
+    if len(idxs) == 0 or idxs[-1] == 0:  # no units, or none of the units has any spikes
         return None
 
     # Build indices for first and last spike of each unit

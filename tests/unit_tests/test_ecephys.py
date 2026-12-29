@@ -3,8 +3,9 @@ from unittest import TestCase
 from uuid import uuid4
 
 import numpy as np
+import pytest
 from hdmf.common.table import DynamicTable, DynamicTableRegion
-from pynwb import NWBFile
+from pynwb import NWBHDF5IO, NWBFile
 from pynwb.ecephys import ElectricalSeries, SpikeEventSeries
 from pynwb.file import Subject
 from pynwb.misc import Units
@@ -27,6 +28,7 @@ from nwbinspector.checks import (
     check_units_table_duration,
     check_units_table_has_spikes,
 )
+from nwbinspector.testing import make_minimal_nwbfile
 
 
 def test_check_units_table_has_spikes_fail():
@@ -439,6 +441,22 @@ def test_check_spike_times_not_in_unobserved_interval_multiple_units():
     )
 
 
+def test_check_spike_times_not_in_unobserved_interval_no_spike_times():
+    """This used to raise a KeyError."""
+    units_table = Units(name="TestUnits")
+    units_table.add_unit(obs_intervals=[[0, 1]])
+    assert check_spike_times_not_in_unobserved_interval(units_table=units_table) is None
+
+
+@pytest.mark.parametrize("spike_times, passes", [([], True), ([1.0, 2.0], False)])
+def test_check_spike_times_not_in_unobserved_interval_unit_without_intervals(spike_times, passes):
+    """This used to raise a TypeError. A unit without observed intervals can only pass if it has no spikes."""
+    units_table = Units(name="TestUnits")
+    units_table.add_unit(spike_times=[0.5], obs_intervals=[[0, 1]])
+    units_table.add_unit(spike_times=np.array(spike_times, dtype=float), obs_intervals=np.empty(shape=(0, 2)))
+    assert (check_spike_times_not_in_unobserved_interval(units_table=units_table) is None) == passes
+
+
 class TestCheckSpikeTimesWithoutNans(TestCase):
     def setUp(self):
         self.units_table = Units()
@@ -671,6 +689,20 @@ def test_check_units_table_duration_first_unit_no_spikes():
 
     # Should pass - duration is only 2 seconds
     assert check_units_table_duration(units) is None
+
+
+def test_check_units_table_duration_no_unit_has_spikes(tmp_path):
+    """This used to raise an error, since the first spike time was read from an empty dataset."""
+    nwbfile = make_minimal_nwbfile()
+    for _ in range(2):
+        nwbfile.add_unit(spike_times=np.array([], dtype=float))
+    assert check_units_table_duration(units_table=nwbfile.units) is None
+
+    nwbfile_path = tmp_path / "test.nwb"
+    with NWBHDF5IO(path=nwbfile_path, mode="w") as io:
+        io.write(nwbfile)
+    with NWBHDF5IO(path=nwbfile_path, mode="r") as io:
+        assert check_units_table_duration(units_table=io.read().units) is None
 
 
 def test_check_units_table_duration_second_unit_no_spikes():
